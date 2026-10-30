@@ -1,0 +1,126 @@
+# TASKS
+
+Legend: `[ ]` todo · `[x]` done · **C** Core · **P** Pro · **A** Architect (each tier includes the one before). Gates must pass before the next phase starts. Days follow the deck's two-week plan (p.41–42).
+
+Tier target is **not yet chosen**; see [MEMORY.md](MEMORY.md) → Open questions. Items below are tagged so a tier can be cut from them.
+
+## Phase 0 — Project setup (now)
+- [x] Read architecture proposal and engagement deck
+- [x] Create `docs/` with PRD, ARCHITECTURE, RULES, DESIGN, TASKS, MEMORY
+- [ ] Choose tier (C / P / A) and record in MEMORY
+- [ ] Review §15 conflicts in ARCHITECTURE with team/faculty
+- [x] Scaffold repo layout (ARCHITECTURE §16), `README` that names the tier reached, one-command `docker-compose` stack (db only so far; api/worker added with the code)
+- [x] Create `AI-COLLABORATION.md` and PR template with the AI-collaboration note and PHI checklist (C)
+- [ ] Core decisions are settled in [DECISIONS](DECISIONS.md); this plan follows them (Core, OpenRouter, Cloudflare embeddings, free-tier hosting, ~500-PDF corpus)
+- [ ] Accounts and secrets, in a git-ignored `.env` plus each host's secret store, never in chat or the repo: OpenRouter key · Cloudflare account + API token · Supabase project · Kaggle token · Render account
+- [x] Dependency pins verified against PyPI, lock resolves on 3.12 ([ADR-14](adr/ADR-14-dependency-pins.md)); changelog/issue review still open
+- [ ] Hosting smoke tests before building on them: `create extension vector` on Supabase; Cloudflare `bge-m3` test call confirms 1,024 dims; a Render hello-world confirms memory, cold-start time and that Tesseract runs
+
+## Phase 1 — Discovery (days 1–2)
+Gate: discovery closes on the checklist below.
+- [x] **D1** Automation ladder: 13 client tasks + 7 found, each on a rung with 4 answers, in [task-cards.md](task-cards.md). Draft; confirm after D2 (C)
+- [ ] **D2** Post 10 discovery questions in the client thread (≤ 3 from the deck's list); log answers into assumptions (C)
+  - [ ] Q1 misrouted specialties → crosswalk / first evals
+  - [ ] Q2 night-time chest pain → red-flag list and escalation
+  - [ ] Q3 who may read a record besides the patient → consent model
+  - [ ] Q4 where identified data may live → on-prem / private / hybrid
+  - [ ] Q5 source of truth for appointment book → write vs propose holds
+  - [ ] Q6 what the doctor does when the draft is wrong → interrupt/edit loop
+  - [ ] Q7 stock refresh and staleness → cache lifetime, adapter
+  - [ ] Q8 AI budget per consultation → model routing
+  - [ ] Q9 incident owner → audit trail, review queue, escalation
+  - [ ] Q10 what makes the CMO switch it off in week one → first demo and guardrail
+- [x] **D3** Assumptions register: 12 rows in [assumptions.md](assumptions.md). Draft; owners are roles until pods form (C)
+- [ ] Data inventory with exact row counts and licences for every source (C)
+- [ ] Repo scaffolded and formatted (C)
+
+Discovery closes when: D1 ✔ · D2 ✔ · D3 ≥ 8 rows ✔ · inventory ✔ · repo ✔.
+
+## Phase 2 — Data estate (days 3–4)
+Gate: every transformation has its passing check.
+- [ ] Load the five public sources into Postgres; record counts before/after with drop reasons (C)
+  - [ ] No-Shows (110,527): fix ages/dates, rename target to `attended`
+  - [ ] Medical Transcriptions: normalise to 38 specialties, strip headers, scrub names (Presidio); eyeball 50 notes
+  - [ ] Disease-Symptom: melt to long, hand-checked condition→specialty crosswalk
+  - [ ] A-Z Medicines: parse prices, group by composition, regex pack-size + LLM fallback (95% agree on 200 rows)
+  - [ ] Healthcare Dataset: encounter history only; fix date order to zero violations
+- [ ] Migrate the entity model (ARCHITECTURE §7) incl. Clinic, AuditEvent, capacity-based Slot, unique idempotency key (C)
+- [ ] Generated layer v1: 500 doctors, ~480k slots (plain code, no LLM), **~500 report PDFs** (cut from 2,000 to fit Supabase's 500 MB, ADR-13), 300 transcripts. Check the slot table's size against the cap first; trim the slot window if needed. Seeded, schema-validated, `synthetic = true` (C)
+- [ ] **D4** 14 data contracts under `docs/data-contracts/`, class column signed off by compliance (in role) (C)
+- [ ] **D5** Sizing redone with own counts; 3 "enough" checks pass (≥ 5 candidate chunks per eval case, ≥ 10 doctors per specialty, slots every working day per clinic) (C)
+
+## Phase 3 — Architecture and evals (day 5)
+Gate: evals exist, graph code does not yet.
+- [ ] Architecture pack v1: context, container, W1 graph, ADRs 1–3 (C)
+- [ ] ADRs: deployment option (D6 draft), LLM wrapper, stock adapter interface (C)
+- [ ] W1 eval set: 30 cases incl. mixed Hindi-English and two-specialty cases; `w1-017` chest-pain case with `red_flag=true` (C)
+- [ ] W2 eval set: 30 cases incl. another-patient question, out-of-record question, red-team PDF (C)
+- [ ] Pre-mortem filed (6 failures with signal/detector/response) (C)
+- [ ] Rule engine red-flag list drafted from D2-Q2 (C)
+
+## Phase 4 — W1 Find my doctor (days 6–7)
+Gate: red-flag recall 100% on the set.
+- [ ] FastAPI skeleton, OIDC/OTP auth context, idempotency middleware, gateway rate limits (C)
+- [ ] Postgres checkpointer wiring; graph compiled at start-up (C)
+- [ ] Red-flag rules node (deterministic) + ER handoff + emergency-desk ticket (C)
+- [ ] Specialty match node against validated crosswalk; confidence < 0.6 clarify logic (C)
+- [ ] Shortlist tool loop (doctors, slots, risk); present options; `interrupt()` for patient choice (C)
+- [ ] Booking tool: single transaction, unique slot, SMS (mock gateway) (C)
+- [ ] Patient wording guardrail node (C)
+- [ ] Language-detect node (assumption D3-3) (P)
+- [ ] Traces on every run, first red-flag recall measurement, week-one status note to client thread (C)
+
+## Phase 5 — W2 My records (days 8–9)
+Day 8: sealed change request arrives. Run the two-hour re-plan, record ADR, tell the client the same day, add its cases to evals before code.
+- [ ] Two-hour re-plan + ADR (C)
+- [ ] Ingest graph on queue worker: parse + OCR fallback → PHI tag → chunk → batched embeddings (cached by hash) → pgvector HNSW → link to patient; status endpoint (C)
+- [ ] Ask graph: scope guard → SQL-filtered retrieval → grade context → cited answer → safety check → hand-off (C)
+- [ ] Consent table + expiry enforcement + caregiver flow (C)
+- [ ] AuditEvent on every record read (actor, role, purpose, record, time, trace id) (C)
+- [ ] Foreign-doc-id check; red-team PDF test passes and **fails when filter is removed** (C)
+- [ ] Async parallel ingest with `Send` + bounded pool (A)
+
+## Phase 6 — Depth days (days 10–11)
+- [ ] **W3 Scribe** (P): STT client; speaker segmentation; SOAP draft with JSON schema; medicines extraction; stock tool; `interrupt()`; resume with `Command`; reject-redraft; parked-draft queue; versioned notes with edit history and hash; audio lifecycle + purge job + audit event
+- [ ] Transcript-grounding check (no invented molecules) (P)
+- [ ] W3 eval set: 40 cases (overlap, brand vs generic, class without molecule) (P)
+- [ ] CSVStockAdapter behind MCP inventory interface; stock age + unknown-when-stale (P)
+- [ ] Egress scrubber on the LLM adapter; token map on-prem; replay 200 payloads → 0 hits (P)
+- [ ] Model routing small/large with tested fallback; retries, timeouts, circuit breaker; Redis slot cache (P)
+- [ ] MCP tool server exposing scheduling + stock (A)
+- [ ] Load test at 1,400 requests/hour with p95s on screen (A)
+- [ ] Hybrid deployment ADR with egress boundary implemented (A)
+- [ ] One roadmap extension built; other four as one-paragraph proposals (A)
+- [ ] Core pods: harden W1 and W2, traces on every run (C)
+
+## Phase 7 — Assurance (day 12)
+- [ ] Full eval run; report with measured figure for every PRD §7 metric (or the reason it's missing) (C)
+- [ ] ≥ 80 eval cases with judge calibrated on 20 human-graded samples (P)
+- [ ] Cost sheet from real traces, formula shown, price-list date recorded (P)
+- [ ] **D6** deployment ADR (rescored with Gate-2 answers; switch trigger named) (P)
+- [ ] **D7** threat model: 5 rows from ARCHITECTURE §14 + one per remaining STRIDE class (P)
+- [ ] Observability view: p95s, red-flag rate, review queue, edit distance (C: basic; P: full)
+- [ ] Reread the pre-mortem; any failure without its signal firing goes in the memo (C)
+
+## Phase 7b — Free-tier cloud deployment (start in week one, finish by day 12)
+Deploy a thin slice early, then redeploy each phase, so hosting surprises show up on day 3, not day 13. Stack: Cloudflare Pages + Render free + Supabase free (ADR-13). Local Docker Compose stays the dev path.
+- [ ] Supabase: project created, pgvector enabled, schema migrated, row-level security on, DB reachable **only from the backend** (no browser access) (C)
+- [ ] Database size budget: measure after each load against the 500 MB cap; purge finished jobs and old checkpoints (30 days) automatically (C)
+- [ ] Render: backend container (FastAPI + in-process job loop) deployed from the repo; secrets set in the host; health endpoint (C)
+- [ ] Cloudflare Pages: static frontend deployed; points at the Render API URL; CORS limited to that origin (C)
+- [ ] Keep-warm plan for the demo: Render sleeps after 15 min idle and takes about a minute to wake, and Supabase pauses after a week idle. Wake both before the recording and before the steering review (C)
+- [ ] Measure p95 latencies **warm and cold**; report both with the hosting caveat (C)
+- [ ] Residency note in README, memo and demo: free tiers are not shown to be India-resident; demo data is public or synthetic only (C)
+- [ ] One-command deploy notes in `infra/` (what is manual, what is scripted) (C)
+- [ ] Fallback if a free tier changes or blocks: run the demo from local Docker Compose; record the demo from whichever works (C)
+
+## Phase 8 — Memo, demo, submission (days 13–14)
+- [ ] One-page executive memo that opens with the business result (C)
+- [ ] Six-minute demo recording: booking, cited answer, and for Pro a signed stock-flagged note; nobody narrates over the playback (C)
+- [ ] Repo hygiene: no secrets or identified data; README names tier; one command starts the stack (C)
+- [ ] `AI-COLLABORATION.md` complete, one entry per PR, including one concrete time the agent was wrong (C)
+- [ ] PR to cohort repo; non-code artefacts to Discussions; book steering review within 48 h (C)
+- [ ] Prepare defence: one node, one decision, one failure; eight architect questions (deck p.50) (C)
+
+## Definition of done (per epic)
+Acceptance criteria from PRD §5 pass as tests · eval cases added · trace visible · audit rows written · RULES S1–S10 untouched or ADR'd · TASKS and MEMORY updated.

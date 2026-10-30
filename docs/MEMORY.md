@@ -1,0 +1,76 @@
+# MEMORY — Project state, decisions and context
+
+Living file. Read at the start of a session; update in the same change as the work. Keep entries short and dated.
+
+## Snapshot (2026-10-29)
+
+- **Phase:** 0 — docs scaffolded; no code yet; git not initialised.
+- **Tier:** **Core** chosen (≈ 38 h). All 13 architecture decisions resolved; see below.
+- **Sources:** `Technical Architecture Proposal_ Sahyog Care Companion System Design and Governance.docx`, `24_Sahyog Care Companion Engagement.pptx` (56 slides). Also `~/Downloads/Sahyog_Care_Companion.mp4`, not reviewed.
+- **Client/people/figures are fictional.** Library versions and datasets were verified by the deck author on 21 Oct 2026, not by us.
+
+## Decisions log
+
+| Date | Decision | Why | Revisit if |
+|---|---|---|---|
+| 2026-10-29 | `docs/` structure = PRD, ARCHITECTURE, RULES, DESIGN, TASKS, MEMORY | User-specified layout | — |
+| 2026-10-29 | BRD content lives inside PRD §2 rather than a separate file | Layout has no BRD slot; avoids duplication | A separate stakeholder audience needs it |
+| 2026-10-29 | Docs only; no code scaffold yet | Request was the doc structure + PRD | Tier chosen |
+| 2026-10-29 | Working assumption: **hybrid** deployment (identified data in-region, de-identified LLM calls) | Matches residency + model-access constraints | D2-Q4 answer, or de-ID degrades SOAP quality → on-prem model |
+| 2026-10-29 | ABHA linking treated as extension; OIDC + OTP is core | Deck p.33 | Client insists on ABDM in v1 |
+| 2026-10-29 | Consent enforced on `expires_at`, not on a stored status | Stored status can go stale | — |
+| 2026-10-29 | Doctor directory = 500 | Deck's slot arithmetic (500 × 16 × 60 = 480k) | Faculty clarifies |
+
+## Core build decisions (2026-10-29; full trade-offs in [DECISIONS](DECISIONS.md))
+
+Tier: **Core** (W1 + W2, D1–D5, 30 evals per workflow). LLM via **OpenRouter** (small model, OpenAI-compatible adapter, **$5/day cap**, fake client for tests). Data: **Kaggle sets + generated layer**, corpus **~500 PDFs**. Embeddings: **Cloudflare Workers AI `bge-m3`**. Hosting: **Cloudflare Pages + Render free + Supabase free**; Docker Compose for local. Bookings in our own store. Red flags: rules first, LLM escalate-only (**not clinically validated**). Isolation: SQL filter + RLS. Auth: own token issuer, **stub OTP**. Queue: Postgres job table. OCR: local Tesseract. Runtime: LangGraph + Postgres checkpointer, **Python 3.12 via uv**. Build order: evals first, minimal UI.
+
+**Demo caveat to repeat in memo:** free cloud tiers are not shown to be India-resident, so the residency mandate is not claimable; this is acceptable only because all data is public or synthetic.
+
+**Credentials needed from the user (none exist yet; never commit):** OpenRouter key · Cloudflare account + API token · Supabase project · Kaggle token · Render account.
+
+## Key facts to remember
+
+- Red-flag recall must be **100%** and scope leaks **0**: either failing blocks a release.
+- Nothing clinical persists before a doctor signs; unsigned = `draft`.
+- Only de-identified text leaves; token map stays on-prem.
+- Audio deleted ≤ 24 h (audit event); audit kept 1 year; checkpoints 30 days.
+- Peak 1,400 req/h; p95 targets: triage < 4 s, record answer < 8 s, note draft < 20 s.
+- Scoring: Problem understanding & design 20 · Implementation 40 · Eval & responsible AI 25 · Communication 15. **AI-collaboration log is a pass/fail gate.**
+- Day 8: sealed change request. Plan the two-hour re-plan in advance.
+- Steering review: 6 min demo + 5 min technical defence (reviewer picks a node, a decision, a failure) + 9 min ADRs and change request.
+
+## Source conflicts (don't resolve silently)
+
+Full table in ARCHITECTURE §15. Highlights needing an owner/answer:
+1. "1,400-doctor split" (deck p.19) vs 500 doctors elsewhere.
+2. ABHA: core (docx) vs Architect extension (deck).
+3. English-only release vs mixed Hindi-English intake assumption.
+4. "Ambient scribe" (docx) vs dictation (deck); confirm with D2-Q6.
+5. 1,400 req/h applies to bookings only, or to all traffic?
+6. Deck says 12 client tasks; ARCHITECTURE §5 lists 13. Task cards count 13.
+7. Deck footers say "FHIR is optional"; docx treats HIS as a hard dependency.
+
+## Open questions
+
+- Which tier is the team targeting?
+- Team size and who is FDE lead this week (rotates weekly)?
+- Is the cohort repo / Discussions thread already set up, and where?
+- Which LLM, STT and embedding vendors/models are available to us (in-region requirement)?
+- Does the client's DESIGN need brand assets? (None provided.)
+- Does the `.mp4` in Downloads add requirements beyond the docx and deck?
+
+## Glossary (short)
+
+FDE forward-deployed engineer · PRD-lite short requirements doc · ADR architecture decision record · HITL human in the loop · Interrupt: LangGraph pause awaiting a human · Checkpointer: persists graph state per step · Scope leak: answer using data the caller may not see · Identified data: health data tied to a person · SOAP: Subjective/Objective/Assessment/Plan · p95: latency 95% of requests beat · DPDP: India's Digital Personal Data Protection Act · ABDM/ABHA: Ayushman Bharat Digital Mission / health account · FHIR R4: HL7 record-exchange standard · MCP: Model Context Protocol · IPD: inpatient department.
+
+## Pointers
+
+- Requirements → [PRD](PRD.md) · Technical design → [ARCHITECTURE](ARCHITECTURE.md) · Rules → [RULES](RULES.md) · UX → [DESIGN](DESIGN.md) · Plan → [TASKS](TASKS.md)
+- Deck page map: context 3–7 · D1–D3 8–10 · requirements 11–16 · data 17–22 · architecture 23–31 · platform & risk 32–36 · ways of working 37–39 · delivery 40–44 · assurance 45–47 · acceptance 48–51 · roadmap/annex 52–56 (page numbers are the deck's own "N / 56" footer).
+
+## Session log
+
+- 2026-10-29: Read both sources; created the six docs; flagged ten source conflicts.
+- 2026-10-30: Repo scaffolded (layout §16, git init on `main`, .gitignore, .env.example, compose with pgvector, README, AI-COLLABORATION.md, PR template). No dependency pins yet (RULES §E). Waiting on accounts/secrets for the smoke tests.
+- 2026-10-30: Drafted D1 task cards (13+7) and D3 assumptions (12 rows); `pyproject.toml` + `uv.lock` on Python 3.12 (ADR-14). **openai held at 1.109.1** because ragas 0.4.3 needs openai<2. Tesseract binary not installed locally (`brew install tesseract`).

@@ -1,0 +1,29 @@
+[project]
+name = "sahyog"
+version = "0.0.0"
+description = "Sahyog Care Companion (Core tier: W1 Find my doctor, W2 My records)"
+requires-python = ">=3.12,<3.13"
+# Pins checked against PyPI on 2026-10-30; see docs/adr/ADR-14-dependency-pins.md; openai held at 1.x because ragas 0.4.3 needs openai<2.
+# Pro-only (faster-whisper, redis) and unused (gunicorn until deploy) are left out until needed.
+dependencies = [
+    "langgraph==1.2.18",
+    "langgraph-checkpoint-postgres==3.2.0",
+    "fastapi==0.162.0",
+    "uvicorn==0.54.0",
+    "psycopg[binary,pool]==3.3.6",
+    "pgvector==0.5.1",
+    "pydantic==2.14.2",
+    "openai==1.109.1",
+    "pypdf==6.21.4",
+    "pytesseract==0.3.13",
+    "presidio-analyzer==2.2.366",
+    "langfuse==5.0.4",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "ruff==0.17.3",
+    "ragas==0.4.3",
+    "mcp==2.3.0",
+]

@@ -1,0 +1,23 @@
+# secrets and local config
+.env
+.env.*
+!.env.example
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# data: raw downloads and local DB volumes never go in the repo
+data/raw/
+data/*.csv
+data/*.parquet
+pgdata/
+
+# macOS / editors
+.DS_Store
+.idea/
+.vscode/
