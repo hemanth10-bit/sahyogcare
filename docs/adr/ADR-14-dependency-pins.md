@@ -20,5 +20,11 @@ Pin exact versions in `pyproject.toml`; `uv.lock` is committed. `uv lock` and `u
 - `faster-whisper`, `redis`, `gunicorn` left out until Pro or deploy needs them.
 
 ## Not yet done (RULES §E asks for more than a version check)
-- Changelog and top-open-issues review per package; minimal repro for LangGraph interrupt/resume with `AsyncPostgresSaver`.
+- Changelog and top-open-issues review per package.
 - Presidio needs a spaCy model downloaded; Tesseract is a system binary, not a pip package. Both must go into the Docker image.
+
+## Interrupt/resume repro (done 2026-10-30)
+`services/agent/tests/test_interrupt_resume.py`, against local `pgvector/pgvector:pg16` (pgvector 0.8.7):
+- A graph pauses at `interrupt()` and surfaces the options payload.
+- A **new connection and a newly compiled graph** (stands in for another replica) sees `next == ("ask_patient",)` and completes with `Command(resume=...)`; the booking node runs only after the resume.
+- 2 tests pass with langgraph 1.2.18 + langgraph-checkpoint-postgres 3.2.0. Not yet tested: Supabase's pooler (transaction mode can break prepared statements; check at the hosting smoke test), concurrent resumes of one thread.

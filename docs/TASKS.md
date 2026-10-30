@@ -13,7 +13,7 @@ Tier target is **not yet chosen**; see [MEMORY.md](MEMORY.md) → Open questions
 - [x] Create `AI-COLLABORATION.md` and PR template with the AI-collaboration note and PHI checklist (C)
 - [ ] Core decisions are settled in [DECISIONS](DECISIONS.md); this plan follows them (Core, OpenRouter, Cloudflare embeddings, free-tier hosting, ~500-PDF corpus)
 - [ ] Accounts and secrets, in a git-ignored `.env` plus each host's secret store, never in chat or the repo: OpenRouter key · Cloudflare account + API token · Supabase project · Kaggle token · Render account
-- [x] Dependency pins verified against PyPI, lock resolves on 3.12 ([ADR-14](adr/ADR-14-dependency-pins.md)); changelog/issue review still open
+- [x] Dependency pins verified against PyPI, lock resolves on 3.12 ([ADR-14](adr/ADR-14-dependency-pins.md)); interrupt/resume repro passes on local Postgres; changelog/issue review still open
 - [ ] Hosting smoke tests before building on them: `create extension vector` on Supabase; Cloudflare `bge-m3` test call confirms 1,024 dims; a Render hello-world confirms memory, cold-start time and that Tesseract runs
 
 ## Phase 1 — Discovery (days 1–2)
