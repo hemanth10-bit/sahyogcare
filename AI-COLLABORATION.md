@@ -28,3 +28,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** openai 3.41.0. `uv lock` failed because ragas 0.4.3 needs `openai<2`; held at 1.109.1
 - **Agent was wrong about:** assumed the newest version of every package would resolve together; the resolver proved otherwise. Also the deck's "12 tasks" is 13 in ARCHITECTURE §5
 - **Evals / tests added:** none (docs and lockfile only)
+
+### Entity model migration
+- **PR / change:** `data/migrations/0001_core.sql`, `data/migrate.py`, `data/tests/test_schema.py`
+- **Agent proposed:** 14 tables from ARCHITECTURE §7; RLS on document and doc_chunk; triggers for S6 and append-only audit; denormalised `patient_id` on `doc_chunk`
+- **Accepted:** all of it (pending human review)
+- **Rejected, and why:** a consent-based caregiver clause in RLS now. Scope and purpose rules are unsettled until D2-Q3, so it is deferred and noted
+- **Agent was wrong about:** first attempt at the guardrail check used a shell variable as a command and failed to run; reran with a function. The S3 tests were confirmed to fail with RLS disabled
+- **Evals / tests added:** 8 schema tests (RLS scope, unset scope, cross-patient insert, 1024 dims, idempotency, signed-note immutability, signature check, audit append-only)
