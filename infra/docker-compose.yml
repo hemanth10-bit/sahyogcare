@@ -17,5 +17,26 @@ services:
       timeout: 3s
       retries: 10
 
+  # `docker compose up` brings db + api. Run migrations once: uv run python data/migrate.py
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.api
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://sahyog:sahyog@db:5432/sahyog
+      AUTH_SIGNING_KEY: ${AUTH_SIGNING_KEY:-dev-only-signing-key}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000,http://localhost:8000}
+      LLM_BACKEND: ${LLM_BACKEND:-fake}
+      EMBED_BACKEND: ${EMBED_BACKEND:-fake}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-}
+      CLOUDFLARE_ACCOUNT_ID: ${CLOUDFLARE_ACCOUNT_ID:-}
+      CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:-}
+    ports:
+      - "8000:8000"
+
 volumes:
   pgdata:

@@ -12,9 +12,17 @@ Tier target is **not yet chosen**; see [MEMORY.md](MEMORY.md) → Open questions
 - [x] Scaffold repo layout (ARCHITECTURE §16), `README` that names the tier reached, one-command `docker-compose` stack (db only so far; api/worker added with the code)
 - [x] Create `AI-COLLABORATION.md` and PR template with the AI-collaboration note and PHI checklist (C)
 - [ ] Core decisions are settled in [DECISIONS](DECISIONS.md); this plan follows them (Core, OpenRouter, Cloudflare embeddings, free-tier hosting, ~500-PDF corpus)
-- [ ] Accounts and secrets, in a git-ignored `.env` plus each host's secret store, never in chat or the repo: OpenRouter key · Cloudflare account + API token · Supabase project · Kaggle token · Render account
+- [ ] Accounts and secrets, in a git-ignored `.env` plus each host's secret store, never in chat or the repo: OpenRouter key · Cloudflare account + API token · Supabase project · Kaggle token · Vercel account
 - [x] Dependency pins verified against PyPI, lock resolves on 3.12 ([ADR-14](adr/ADR-14-dependency-pins.md)); interrupt/resume repro passes on local Postgres; changelog/issue review still open
-- [ ] Hosting smoke tests before building on them: `create extension vector` on Supabase; Cloudflare `bge-m3` test call confirms 1,024 dims; a Render hello-world confirms memory, cold-start time and that Tesseract runs
+- [ ] Hosting smoke tests before building on them: `create extension vector` on Supabase; Cloudflare `bge-m3` test call confirms 1,024 dims; a Vercel hello-world (`/api/health`) confirms function size, cold start and timeout; Tesseract runs only locally/compose (ADR-15)
+
+## Lane 1 — Platform (2026-10-31)
+- [x] ADR-15 Vercel + Supabase; `docs/API-CONTRACT.md`
+- [x] LLM adapter (fake + OpenRouter, cap, fallback), embedder (fake + Cloudflare), db scope helper, checkpointer factory
+- [x] FastAPI app: health, stub-OTP login, bearer auth, idempotency helper, trace id, CORS, lane router mounting; tests
+- [x] Compose `api` service, `vercel.json`, `api/requirements.txt`, `infra/DEPLOY.md`
+- [ ] Human: create Supabase project, run migrations, set Vercel env vars, deploy, smoke `/api/health` (see `infra/DEPLOY.md`)
+- [ ] Verify Vercel installs from `api/requirements.txt` and the bundle fits
 
 ## Phase 1 — Discovery (days 1–2)
 Gate: discovery closes on the checklist below.

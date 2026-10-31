@@ -18,6 +18,9 @@ dependencies = [
     "pytesseract==0.3.13",
     "presidio-analyzer==2.2.366",
     "langfuse==5.0.4",
+    # already in the lock transitively; named here because the adapter and file uploads import them directly
+    "httpx==0.28.1",
+    "python-multipart==0.0.32",
 ]
 
 [dependency-groups]
