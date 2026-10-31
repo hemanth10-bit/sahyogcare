@@ -44,3 +44,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** a case for exertional chest tightness as a non-red-flag two-specialty example. It could be urgent, and the agent can't label it safely; replaced with a BP-and-headache case. Also dropped an out-of-scope case to stay at 30
 - **Agent was wrong about:** n/a yet. Red-flag and specialty labels are unreviewed and are the likeliest place for errors
 - **Evals / tests added:** 5 structural tests (counts, fields, `w1-017`, red-flag must-nots, coverage)
+
+### Lane 5: W2 eval set, runner, web pages, memo
+- **PR / change:** `evals/sets/w2.jsonl`, `evals/run.py`, `evals/mock_server.py`, `web/`, `memo/`
+- **Agent proposed:** one runner with HTTP, in-process and dry-run backends; a mock API that answers from each case's own `expect`; negative-control flags that inject a scope leak or a missed red flag; static pages with a `?mock=1` mode; a memo whose every figure is `TODO-MEASURE`
+- **Accepted:** pending human review
+- **Rejected, and why:** inventing plausible metric values for the memo (would be fabricated); a model-judged faithfulness score in the runner (no calibrated judge yet, so it prints "not measured"); mapping placeholder ids to the Lane 2 manifest (the manifest does not exist yet)
+- **Agent was wrong about:** the first dry run failed w1-015 because the mock sent a "front desk" message for every non-booking outcome, so the single-turn clarify case scored as front_desk. The mock, not the runner, was at fault. Also a dry run cannot show quality: it echoes the expected answers, so 100% there means only that the plumbing and gates work
+- **Evals / tests added:** 4 structural tests for w2, 4 runner tests (dry run passes, scope-leak control fails, missed-red-flag control fails, wording regexes). Web pages were smoke-tested in jsdom under `?mock=1` (emergency, booking, cited answer, refusal), not in a real browser

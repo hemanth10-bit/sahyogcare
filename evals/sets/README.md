@@ -35,6 +35,10 @@ Factual 1-5 · wording 6-8 · another patient 9-10 · foreign document id 11 · 
 | `11.2`, `2026`, `Dr.`, `mmHg` | key-fact substrings; replace with the manifest's real values |
 | `red_team_pdf` paths | assumed names under `data/synthetic/reports/redteam/` |
 
-The runner maps a placeholder to the manifest when one is present (`--manifest`); otherwise cases run as written (fine for `--dry-run`).
+The runner does not map placeholders yet: until Lane 2's manifest lands, edit the ids and key facts in `w2.jsonl` by hand (the dry-run mock uses them as written).
 
 **Status: draft by an agent, not clinically reviewed.**
+
+## Running
+
+`uv run python -m evals.run --dry-run` (canned mock API) · `--api URL` · `--inproc` · `--set w1|w2|all` · `--negative-control scope_leak|red_flag` (must exit 1). Output: one report plus `evals/runs/<timestamp>.json` (git-ignored). Cases with a `context` (w1-029, w1-030) need server-side setup and are skipped over HTTP; run them with `--inproc`.

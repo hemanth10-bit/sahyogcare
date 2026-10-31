@@ -51,6 +51,9 @@ Full table in ARCHITECTURE §15. Highlights needing an owner/answer:
 6. Deck says 12 client tasks; ARCHITECTURE §5 lists 13. Task cards count 13.
 7. Deck footers say "FHIR is optional"; docx treats HIS as a hard dependency.
 
+7. Hosting: ADR-13 / Core decisions say Cloudflare Pages + Render, but the Lane 5 brief says Vercel (static `web/` + `/api`) + Supabase. Web pages are host-neutral (API base is `/api` or `?api=`); the memo names Vercel and Supabase per the brief. Needs an owner decision.
+8. Lane 5 brief's W2 case shape (`patient_id`, `question`, `expect{refused,...}`) differs from RULES D's per-case fields (`input`, `must_not`...). `w2.jsonl` keeps both: the brief's top-level fields plus `must_not`, `tags`, `source`, `added_by`, `version`.
+
 ## Open questions
 
 - Which tier is the team targeting?
@@ -76,3 +79,4 @@ FDE forward-deployed engineer · PRD-lite short requirements doc · ADR architec
 - 2026-10-30: Drafted D1 task cards (13+7) and D3 assumptions (12 rows); `pyproject.toml` + `uv.lock` on Python 3.12 (ADR-14). **openai held at 1.109.1** because ragas 0.4.3 needs openai<2. Tesseract binary not installed locally (`brew install tesseract`).
 - 2026-10-30: Entity model migrated locally (14 tables, RLS on document/doc_chunk via `app.patient_id`, signed-note and audit triggers, HNSW). `doc_chunk.patient_id` denormalised from document on purpose (S3 filter without a join). RLS test fails when RLS is disabled (checked). Booking capacity is enforced in the booking transaction, not the schema. Apply with `uv run python data/migrate.py`.
 - 2026-10-30: W1 eval set drafted (30 cases: 8 routing, 3 two-specialty, 3 Hindi-English, 2 low-confidence, 9 red-flag incl. `w1-017`, 3 wording/injection, 2 booking). Specialty labels are slugs pending the crosswalk. Labels are agent-written, **not clinically reviewed**; Hindi-English wording unchecked by a fluent speaker.
+- 2026-10-31 (Lane 5): `evals/sets/w2.jsonl` (16 draft cases, placeholder ids `pt-001`/`pt-002`, `doc-A-*`/`doc-B-*`), `evals/run.py` + `evals/mock_server.py` (dry-run proves plumbing only; mock answers come from each case's own `expect`), `web/` (no build; `?mock=1`), `memo/MEMO.md` and `memo/DEMO-SCRIPT.md`. Every measured figure in the memo is `TODO-MEASURE` until a real run. Run files in `evals/runs/` are git-ignored.
