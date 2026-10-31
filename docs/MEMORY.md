@@ -51,6 +51,9 @@ Full table in ARCHITECTURE §15. Highlights needing an owner/answer:
 6. Deck says 12 client tasks; ARCHITECTURE §5 lists 13. Task cards count 13.
 7. Deck footers say "FHIR is optional"; docx treats HIS as a hard dependency.
 
+7. Hosting: ADR-13 / Core decisions say Cloudflare Pages + Render, but the Lane 5 brief says Vercel (static `web/` + `/api`) + Supabase. Web pages are host-neutral (API base is `/api` or `?api=`); the memo names Vercel and Supabase per the brief. Needs an owner decision.
+8. Lane 5 brief's W2 case shape (`patient_id`, `question`, `expect{refused,...}`) differs from RULES D's per-case fields (`input`, `must_not`...). `w2.jsonl` keeps both: the brief's top-level fields plus `must_not`, `tags`, `source`, `added_by`, `version`.
+
 ## Open questions
 
 - Which tier is the team targeting?
@@ -85,3 +88,5 @@ FDE forward-deployed engineer · PRD-lite short requirements doc · ADR architec
   - Not done: language-detect node (Pro), risk tool, front-desk queue, SMS is mock only.
 
 - 2026-10-31 (Lane 4, W2): `services/records/` built: ingest (pypdf, optional Tesseract, regex PHI tag, page-aware chunks, in-memory hash-cached embeddings), ask graph (LangGraph), audit row per document read, consent expiry check, `/w2` router, `evalhook.run_w2_case`. 35 tests pass against a throwaway pgvector DB; scope-leak tests fail when both the SQL filter and RLS are removed. Needs from others: `ingest_job` DDL (in `services/records/schema.py::ensure_schema`) should become a numbered migration (Lane 2); `python-multipart` is only transitive and should be pinned (Lane 1); shared `db.patient_scoped_conn` must `set local role sahyog_app` or a superuser connection bypasses RLS. Not built: caregiver flow, Presidio, `Send` parallel ingest. Safety wording rules are agent-written and unreviewed.
+
+- 2026-10-31 (Lane 5): `evals/sets/w2.jsonl` (16 draft cases, placeholder ids `pt-001`/`pt-002`, `doc-A-*`/`doc-B-*`), `evals/run.py` + `evals/mock_server.py` (dry-run proves plumbing only; mock answers come from each case's own `expect`), `web/` (no build; `?mock=1`), `memo/MEMO.md` and `memo/DEMO-SCRIPT.md`. Every measured figure in the memo is `TODO-MEASURE` until a real run. Run files in `evals/runs/` are git-ignored.

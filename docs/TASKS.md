@@ -62,7 +62,9 @@ Gate: evals exist, graph code does not yet.
 - [ ] Architecture pack v1: context, container, W1 graph, ADRs 1–3 (C)
 - [ ] ADRs: deployment option (D6 draft), LLM wrapper, stock adapter interface (C)
 - [x] W1 eval set: 30 cases in `evals/sets/w1.jsonl` (draft, needs clinician + Hindi-English review); structural tests in `evals/test_sets.py`. Runner that scores a graph against it comes with W1 (C)
-- [ ] W2 eval set: 30 cases incl. another-patient question, out-of-record question, red-team PDF (C)
+- [~] W2 eval set: 16 draft cases in `evals/sets/w2.jsonl` (placeholder ids/facts to reconcile with the Lane 2 manifest; 30 still to reach) incl. another-patient, foreign doc id, out-of-record, 3 red-team PDFs (C)
+- [x] Eval runner `uv run python -m evals.run` (`--api`/`--inproc`/`--dry-run`, negative controls, gates exit 1) (C)
+- [x] Static web pages `web/` (find doctor, my records, `?mock=1`) (C)
 - [ ] Pre-mortem filed (6 failures with signal/detector/response) (C)
 - [ ] Rule engine red-flag list drafted from D2-Q2 (C)
 
@@ -123,8 +125,8 @@ Deploy a thin slice early, then redeploy each phase, so hosting surprises show u
 - [ ] Fallback if a free tier changes or blocks: run the demo from local Docker Compose; record the demo from whichever works (C)
 
 ## Phase 8 — Memo, demo, submission (days 13–14)
-- [ ] One-page executive memo that opens with the business result (C)
-- [ ] Six-minute demo recording: booking, cited answer, and for Pro a signed stock-flagged note; nobody narrates over the playback (C)
+- [~] One-page executive memo that opens with the business result (C): `memo/MEMO.md` drafted, measured figures are `TODO-MEASURE`
+- [~] Six-minute demo script drafted in `memo/DEMO-SCRIPT.md`; recording still to do. Six-minute demo recording: booking, cited answer, and for Pro a signed stock-flagged note; nobody narrates over the playback (C)
 - [ ] Repo hygiene: no secrets or identified data; README names tier; one command starts the stack (C)
 - [ ] `AI-COLLABORATION.md` complete, one entry per PR, including one concrete time the agent was wrong (C)
 - [ ] PR to cohort repo; non-code artefacts to Discussions; book steering review within 48 h (C)

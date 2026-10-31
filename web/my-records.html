@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My records - Sahyog Care Companion</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="records">
+<header class="site"><a class="brand" href="index.html" data-local="index.html">Sahyog Care Companion</a>
+<nav aria-label="Main"><a href="find-doctor.html" data-local="find-doctor.html">Find my doctor</a><a href="my-records.html" data-local="my-records.html">My records</a></nav></header>
+<div class="banner" role="note"><strong>Synthetic demo data, not medical advice.</strong> <span id="mock-flag" hidden>(Canned demo responses)</span></div>
+<main>
+<h1>My records</h1>
+<p class="lead">Upload your reports and ask questions in plain words.</p>
+<section class="card" id="login" aria-labelledby="lh">
+<h2 id="lh">Who is using this?</h2>
+<label for="patient">Demo patient</label><select id="patient"></select>
+<div class="row"><button type="button" id="login-btn">Continue</button> <span id="login-state" class="muted" role="status"></span></div>
+<div id="login-error"></div>
+<p class="hint">Demo sign-in only. A real service would verify you with a one-time code.</p>
+</section>
+<div id="app" hidden>
+<form id="upload-form" class="card">
+<h2>Add a report</h2>
+<label for="file">PDF file</label><input type="file" id="file" accept="application/pdf">
+<div class="row"><button type="submit">Upload</button></div>
+<div id="upload-status" aria-live="polite"></div>
+</form>
+<form id="ask-form" class="card">
+<h2>Ask about your records</h2>
+<p class="hint">Answers come only from your own reports. I can't give diagnoses or medicine doses.</p>
+<label for="question">Your question</label>
+<textarea id="question" placeholder="Example: What was my haemoglobin in the latest blood test?"></textarea>
+<div class="row"><button type="submit">Ask</button></div>
+</form>
+<div id="error"></div>
+<div id="answer" aria-live="polite"></div>
+</div>
+</main>
+<footer class="muted">Fictional hospital. All people and data are synthetic. Not clinically validated.</footer>
+<script src="app.js"></script>
+</body>
+</html>
