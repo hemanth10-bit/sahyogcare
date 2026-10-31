@@ -1971,6 +1971,7 @@ version = "0.0.0"
 source = { virtual = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "langfuse" },
     { name = "langgraph" },
     { name = "langgraph-checkpoint-postgres" },
@@ -1981,6 +1982,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pypdf" },
     { name = "pytesseract" },
+    { name = "python-multipart" },
     { name = "uvicorn" },
 ]
 
@@ -1996,6 +1998,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = "==0.162.0" },
+    { name = "httpx", specifier = "==0.28.1" },
     { name = "langfuse", specifier = "==5.0.4" },
     { name = "langgraph", specifier = "==1.2.18" },
     { name = "langgraph-checkpoint-postgres", specifier = "==3.2.0" },
@@ -2006,6 +2009,7 @@ requires-dist = [
     { name = "pydantic", specifier = "==2.14.2" },
     { name = "pypdf", specifier = "==6.21.4" },
     { name = "pytesseract", specifier = "==0.3.13" },
+    { name = "python-multipart", specifier = "==0.0.32" },
     { name = "uvicorn", specifier = "==0.54.0" },
 ]
 
