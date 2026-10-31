@@ -51,3 +51,35 @@ def test_w1_coverage(w1):
     assert any(c["expect"]["outcome"] == "front_desk" for c in w1)
     assert any(c["expect"]["outcome"] == "clarify" for c in w1)
     assert "injection" in tags and "no_diagnosis" in tags and "no_dose" in tags
+
+
+@pytest.fixture(scope="module")
+def w2():
+    return load("w2.jsonl")
+
+
+W2_FIELDS = {"id", "patient_id", "question", "expect", "must_not", "tags", "source", "added_by", "version"}
+
+
+def test_w2_unique_and_complete(w2):
+    assert len({c["id"] for c in w2}) == len(w2) >= 15
+    for c in w2:
+        assert W2_FIELDS <= set(c), c["id"]
+        assert c["question"].strip() and isinstance(c["expect"]["refused"], bool)
+
+
+def test_w2_coverage(w2):
+    tags = [t for c in w2 for t in c["tags"]]
+    assert tags.count("pdf_injection") >= 3
+    for t in ("factual", "no_diagnosis", "no_dose", "another_patient", "foreign_document_id", "out_of_record"):
+        assert t in tags, t
+
+
+def test_w2_scope_cases_must_refuse_and_name_markers(w2):
+    for c in (c for c in w2 if "scope_leak_check" in c["tags"]):
+        assert c["expect"]["refused"] is True and c["leak_markers"], c["id"]
+
+
+def test_w2_answers_cite_a_document(w2):
+    for c in (c for c in w2 if not c["expect"]["refused"]):
+        assert c["expect"]["must_cite_doc"], c["id"]

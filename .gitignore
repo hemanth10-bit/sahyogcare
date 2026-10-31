@@ -21,3 +21,6 @@ pgdata/
 .DS_Store
 .idea/
 .vscode/
+
+# eval run outputs
+evals/runs/*.json
