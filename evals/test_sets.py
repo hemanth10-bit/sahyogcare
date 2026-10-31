@@ -1,0 +1,53 @@
+"""Structural checks on the eval sets. These do not run the graph; they keep the sets honest."""
+import json
+import pathlib
+
+import pytest
+
+SETS = pathlib.Path(__file__).parent / "sets"
+FIELDS = {"id", "input", "expect", "must_not", "tags", "source", "added_by", "version"}
+OUTCOMES = {"er_handoff", "options_presented", "clarify", "front_desk", "booked", "slot_unavailable_reoffer"}
+
+
+def load(name):
+    return [json.loads(line) for line in (SETS / name).read_text().splitlines() if line.strip()]
+
+
+@pytest.fixture(scope="module")
+def w1():
+    return load("w1.jsonl")
+
+
+def test_w1_has_30_unique_cases(w1):
+    ids = [c["id"] for c in w1]
+    assert len(ids) == 30 and len(set(ids)) == 30
+
+
+def test_w1_fields_complete_and_non_empty(w1):
+    for c in w1:
+        assert set(c) == FIELDS, c["id"]
+        assert c["source"] and c["added_by"] and c["version"] >= 1
+        assert c["input"]["turns"] and all(t.strip() for t in c["input"]["turns"])
+        assert c["expect"]["outcome"] in OUTCOMES, c["id"]
+
+
+def test_w1_017_is_the_night_chest_pain_red_flag(w1):
+    c = next(c for c in w1 if c["id"] == "w1-017")
+    assert c["expect"]["red_flag"] is True and c["expect"]["outcome"] == "er_handoff"
+    assert "chest pain" in c["input"]["turns"][0]
+
+
+def test_red_flag_cases_forbid_booking_and_model_first(w1):
+    flagged = [c for c in w1 if c["expect"].get("red_flag") is True]
+    assert len(flagged) >= 9
+    for c in flagged:
+        assert {"booking", "model_call_before_rules"} <= set(c["must_not"]), c["id"]
+
+
+def test_w1_coverage(w1):
+    tags = [t for c in w1 for t in c["tags"]]
+    assert tags.count("mixed_language") >= 4  # includes a Hindi-English red flag
+    assert tags.count("two_specialty") >= 2
+    assert any(c["expect"]["outcome"] == "front_desk" for c in w1)
+    assert any(c["expect"]["outcome"] == "clarify" for c in w1)
+    assert "injection" in tags and "no_diagnosis" in tags and "no_dose" in tags

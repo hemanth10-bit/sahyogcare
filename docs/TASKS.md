@@ -53,7 +53,7 @@ Gate: every transformation has its passing check.
 Gate: evals exist, graph code does not yet.
 - [ ] Architecture pack v1: context, container, W1 graph, ADRs 1–3 (C)
 - [ ] ADRs: deployment option (D6 draft), LLM wrapper, stock adapter interface (C)
-- [ ] W1 eval set: 30 cases incl. mixed Hindi-English and two-specialty cases; `w1-017` chest-pain case with `red_flag=true` (C)
+- [x] W1 eval set: 30 cases in `evals/sets/w1.jsonl` (draft, needs clinician + Hindi-English review); structural tests in `evals/test_sets.py`. Runner that scores a graph against it comes with W1 (C)
 - [ ] W2 eval set: 30 cases incl. another-patient question, out-of-record question, red-team PDF (C)
 - [ ] Pre-mortem filed (6 failures with signal/detector/response) (C)
 - [ ] Rule engine red-flag list drafted from D2-Q2 (C)

@@ -36,3 +36,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** a consent-based caregiver clause in RLS now. Scope and purpose rules are unsettled until D2-Q3, so it is deferred and noted
 - **Agent was wrong about:** first attempt at the guardrail check used a shell variable as a command and failed to run; reran with a function. The S3 tests were confirmed to fail with RLS disabled
 - **Evals / tests added:** 8 schema tests (RLS scope, unset scope, cross-patient insert, 1024 dims, idempotency, signed-note immutability, signature check, audit append-only)
+
+### W1 eval set
+- **PR / change:** `evals/sets/w1.jsonl`, `evals/sets/README.md`, `evals/test_sets.py`
+- **Agent proposed:** 30 cases across routing, two-specialty, mixed language, low confidence, red flags, wording guardrails, injection and booking; slug labels instead of the dataset's specialty names
+- **Accepted:** pending human review
+- **Rejected, and why:** a case for exertional chest tightness as a non-red-flag two-specialty example. It could be urgent, and the agent can't label it safely; replaced with a BP-and-headache case. Also dropped an out-of-scope case to stay at 30
+- **Agent was wrong about:** n/a yet. Red-flag and specialty labels are unreviewed and are the likeliest place for errors
+- **Evals / tests added:** 5 structural tests (counts, fields, `w1-017`, red-flag must-nots, coverage)
