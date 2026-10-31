@@ -1,11 +1,22 @@
 """Tiny fakes so Lane 3 tests do not depend on other lanes' modules."""
+
 from pydantic import BaseModel
 
 from services.scheduling.repo import MemRepo
 
 SLUGS = (
-    "dermatology", "orthopedics", "ent", "ophthalmology", "endocrinology", "neurology", "gastroenterology",
-    "pediatrics", "urology", "general_medicine", "cardiology", "obstetrics_gynecology",
+    "dermatology",
+    "orthopedics",
+    "ent",
+    "ophthalmology",
+    "endocrinology",
+    "neurology",
+    "gastroenterology",
+    "pediatrics",
+    "urology",
+    "general_medicine",
+    "cardiology",
+    "obstetrics_gynecology",
 )
 
 
@@ -16,7 +27,14 @@ class FakeLLM:
         self.reply = reply if reply is not None else {}
         self.calls: list[str] = []
 
-    def complete(self, prompt: str, schema: type[BaseModel], *, trace_id: str, timeout_s: int = 20):
+    def complete(
+        self,
+        prompt: str,
+        schema: type[BaseModel],
+        *,
+        trace_id: str,
+        timeout_s: int = 20,
+    ):
         self.calls.append(prompt)
         if isinstance(self.reply, Exception):
             raise self.reply

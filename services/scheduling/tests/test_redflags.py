@@ -30,10 +30,19 @@ def test_no_false_alarm_on_non_red_cases(case):
     assert not check_red_flags(" ".join(case["input"]["turns"])).flagged
 
 
-@pytest.mark.parametrize("text", [
-    "I have chest pain", "CHEST   PAIN since morning", "pain in my chest", "I can't breathe", "mujhe saans nahi aa rahi",
-    "he fainted and is unresponsive", "my throat is swelling after a sting", "bahut khoon aa raha hai",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "I have chest pain",
+        "CHEST   PAIN since morning",
+        "pain in my chest",
+        "I can't breathe",
+        "mujhe saans nahi aa rahi",
+        "he fainted and is unresponsive",
+        "my throat is swelling after a sting",
+        "bahut khoon aa raha hai",
+    ],
+)
 def test_variants_flag(text):
     assert check_red_flags(text).flagged
 

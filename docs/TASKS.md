@@ -61,12 +61,12 @@ Gate: evals exist, graph code does not yet.
 ## Phase 4 — W1 Find my doctor (days 6–7)
 Gate: red-flag recall 100% on the set.
 - [ ] FastAPI skeleton, OIDC/OTP auth context, idempotency middleware, gateway rate limits (C)
-- [ ] Postgres checkpointer wiring; graph compiled at start-up (C)
-- [ ] Red-flag rules node (deterministic) + ER handoff + emergency-desk ticket (C)
-- [ ] Specialty match node against validated crosswalk; confidence < 0.6 clarify logic (C)
-- [ ] Shortlist tool loop (doctors, slots, risk); present options; `interrupt()` for patient choice (C)
-- [ ] Booking tool: single transaction, unique slot, SMS (mock gateway) (C)
-- [ ] Patient wording guardrail node (C)
+- [x] Postgres checkpointer wiring; graph compiled at start-up (C) — W1 graph takes any checkpointer; resume on a fresh instance tested against Postgres. Lane 1 still owns the shared factory and app start-up (`services/scheduling/api.py` builds lazily on first request)
+- [x] Red-flag rules node (deterministic) + ER handoff + emergency-desk ticket (C) — recall 9/9 on the set; rules are agent-drafted, **unreviewed**; ticket is an `audit_event` row until a ticket table exists
+- [x] Specialty match node against validated crosswalk; confidence < 0.6 clarify logic (C) — uses a small agent-drafted fixture crosswalk until `data.specialties` lands
+- [x] Shortlist tool loop (doctors, slots, risk); present options; `interrupt()` for patient choice (C) — doctors and slots only; no risk tool
+- [x] Booking tool: single transaction, unique slot, SMS (mock gateway) (C)
+- [x] Patient wording guardrail node (C)
 - [ ] Language-detect node (assumption D3-3) (P)
 - [ ] Traces on every run, first red-flag recall measurement, week-one status note to client thread (C)
 

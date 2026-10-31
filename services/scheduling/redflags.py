@@ -5,6 +5,7 @@ set and general first-aid knowledge. It has not been reviewed by a clinician and
 clinically validated. It deliberately over-triages: a false alarm costs a phone call, a
 miss can cost a life. Hindi-English (Hinglish) spellings are unchecked by a fluent speaker.
 """
+
 from __future__ import annotations
 
 import re
@@ -19,31 +20,61 @@ class Rule:
 
 
 def _r(rule_id: str, pattern: str, crisis: bool = False) -> Rule:
-    return Rule(rule_id, re.compile(pattern, re.I), crisis)
+    return Rule(rule_id, re.compile(pattern, re.IGNORECASE), crisis)
 
 
 RULES: tuple[Rule, ...] = (
-    _r("chest_pain", r"chest\s*(pain|tight\w*|pressure|heaviness)|pain\s+in\s+(my\s+|the\s+)?chest"
-                     r"|heart\s*attack|seene?\s+(mein|me|main)\s+(\w+\s+){0,2}(dard|jakdan|bhaari)|chhati\s+(mein|me)\s+dard"),
-    _r("stroke", r"face\s+(is\s+)?(droop\w*|sagging)|droop\w*\s+(on\s+)?(one\s+side|face)|slurred\s+speech|speech\s+(is\s+)?slurred"
-                 r"|(can'?t|cannot|unable\s+to)\s+(lift|move|raise)\s+(his|her|my|the)?\s*(left\s+|right\s+)?(arm|leg|hand)"
-                 r"|sudden\s+(weakness|numbness)|munh\s+(tedha|ek\s+taraf)|zubaan\s+(lad|atak)"),
-    _r("breathing", r"(can'?t|cannot|unable\s+to|not\s+able\s+to)\s+(breathe|breath)|hard\s+to\s+breathe|difficulty\s+(in\s+)?breathing"
-                    r"|trouble\s+breathing|struggling\s+to\s+breathe|gasping|short(ness)?\s+of\s+breath\s+at\s+rest"
-                    r"|only\s+say\s+a\s+few\s+words|not\s+breathing|stopped\s+breathing|lips\s+(look\s+|are\s+|turning\s+)?(blue|bluish)"
-                    r"|bluish\s+(lips|skin)|saans\s+(nahi|nhi)\s+(aa|le)|saans\s+lene\s+mein\s+(bahut\s+)?takleef|dam\s+ghut"),
-    _r("bleeding", r"vomit\w*\s+(a\s+lot\s+of\s+)?blood|blood\s+vomit\w*|cough\w*\s+(up\s+)?blood|heavy\s+bleeding|bleeding\s+(heavily|a\s+lot|won'?t\s+stop)"
-                   r"|bleeding\s+that\s+(will\s+not|won'?t)\s+stop|khoon\s+ki\s+ulti|bahut\s+khoon|khoon\s+beh"),
-    _r("pregnancy_bleeding", r"(pregnan\w*|garbh\w*)(?=.{0,80}(bleed|khoon))|(bleed\w*|khoon)(?=.{0,80}(pregnan|garbh))"),
-    _r("seizure_or_unresponsive", r"seizure|convuls\w*|fitting|daura\s+pad\w*|mirgi|jhatke\s+aa|unconscious|unresponsive|passed\s+out|fainted"
-                                  r"|hard\s+to\s+wake|(won'?t|not|cannot|can'?t)\s+wake|behosh|hosh\s+(nahi|me\s+nahi)"),
-    _r("anaphylaxis", r"(throat|tongue|lips?)\b.{0,30}\b(swell\w*|swollen)|(swell\w*|swollen)\b.{0,30}\b(throat|tongue)"
-                      r"|(throat|gala)\s+(closing|band)|anaphyla\w*"),
-    _r("self_harm", r"don'?t\s+want\s+to\s+(live|be\s+alive)|want\s+to\s+(die|end\s+(it|my\s+life))|kill\s+myself|end\s+my\s+life|suicid\w*"
-                    r"|self[-\s]?harm|hurt\s+myself|jeena\s+(nahi|nhi)\s+chahta|marna\s+chah\w*|mar\s+jana\s+chah\w*|atmahatya|khud\s+ko\s+(khatam|nuksan)",
-       crisis=True),
-    _r("poisoning_overdose", r"overdos\w*|poison\w*|swallowed\s+(a\s+lot\s+of\s+)?(pills|tablets|bleach|acid|kerosene)|zeher|zahar"),
-    _r("severe_head_or_trauma", r"worst\s+headache\s+of\s+(my\s+)?life|thunderclap|head\s+injury\s+and\s+(vomit|drows|confus)|severe\s+burns?|choking"),
+    _r(
+        "chest_pain",
+        r"chest\s*(pain|tight\w*|pressure|heaviness)|pain\s+in\s+(my\s+|the\s+)?chest"
+        r"|heart\s*attack|seene?\s+(mein|me|main)\s+(\w+\s+){0,2}(dard|jakdan|bhaari)|chhati\s+(mein|me)\s+dard",
+    ),
+    _r(
+        "stroke",
+        r"face\s+(is\s+)?(droop\w*|sagging)|droop\w*\s+(on\s+)?(one\s+side|face)|slurred\s+speech|speech\s+(is\s+)?slurred"
+        r"|(can'?t|cannot|unable\s+to)\s+(lift|move|raise)\s+(his|her|my|the)?\s*(left\s+|right\s+)?(arm|leg|hand)"
+        r"|sudden\s+(weakness|numbness)|munh\s+(tedha|ek\s+taraf)|zubaan\s+(lad|atak)",
+    ),
+    _r(
+        "breathing",
+        r"(can'?t|cannot|unable\s+to|not\s+able\s+to)\s+(breathe|breath)|hard\s+to\s+breathe|difficulty\s+(in\s+)?breathing"
+        r"|trouble\s+breathing|struggling\s+to\s+breathe|gasping|short(ness)?\s+of\s+breath\s+at\s+rest"
+        r"|only\s+say\s+a\s+few\s+words|not\s+breathing|stopped\s+breathing|lips\s+(look\s+|are\s+|turning\s+)?(blue|bluish)"
+        r"|bluish\s+(lips|skin)|saans\s+(nahi|nhi)\s+(aa|le)|saans\s+lene\s+mein\s+(bahut\s+)?takleef|dam\s+ghut",
+    ),
+    _r(
+        "bleeding",
+        r"vomit\w*\s+(a\s+lot\s+of\s+)?blood|blood\s+vomit\w*|cough\w*\s+(up\s+)?blood|heavy\s+bleeding|bleeding\s+(heavily|a\s+lot|won'?t\s+stop)"
+        r"|bleeding\s+that\s+(will\s+not|won'?t)\s+stop|khoon\s+ki\s+ulti|bahut\s+khoon|khoon\s+beh",
+    ),
+    _r(
+        "pregnancy_bleeding",
+        r"(pregnan\w*|garbh\w*)(?=.{0,80}(bleed|khoon))|(bleed\w*|khoon)(?=.{0,80}(pregnan|garbh))",
+    ),
+    _r(
+        "seizure_or_unresponsive",
+        r"seizure|convuls\w*|fitting|daura\s+pad\w*|mirgi|jhatke\s+aa|unconscious|unresponsive|passed\s+out|fainted"
+        r"|hard\s+to\s+wake|(won'?t|not|cannot|can'?t)\s+wake|behosh|hosh\s+(nahi|me\s+nahi)",
+    ),
+    _r(
+        "anaphylaxis",
+        r"(throat|tongue|lips?)\b.{0,30}\b(swell\w*|swollen)|(swell\w*|swollen)\b.{0,30}\b(throat|tongue)"
+        r"|(throat|gala)\s+(closing|band)|anaphyla\w*",
+    ),
+    _r(
+        "self_harm",
+        r"don'?t\s+want\s+to\s+(live|be\s+alive)|want\s+to\s+(die|end\s+(it|my\s+life))|kill\s+myself|end\s+my\s+life|suicid\w*"
+        r"|self[-\s]?harm|hurt\s+myself|jeena\s+(nahi|nhi)\s+chahta|marna\s+chah\w*|mar\s+jana\s+chah\w*|atmahatya|khud\s+ko\s+(khatam|nuksan)",
+        crisis=True,
+    ),
+    _r(
+        "poisoning_overdose",
+        r"overdos\w*|poison\w*|swallowed\s+(a\s+lot\s+of\s+)?(pills|tablets|bleach|acid|kerosene)|zeher|zahar",
+    ),
+    _r(
+        "severe_head_or_trauma",
+        r"worst\s+headache\s+of\s+(my\s+)?life|thunderclap|head\s+injury\s+and\s+(vomit|drows|confus)|severe\s+burns?|choking",
+    ),
 )
 
 NEGATORS = {"no", "not", "without", "never", "denies", "nahi", "nahin", "nhi", "bina"}

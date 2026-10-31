@@ -44,3 +44,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** a case for exertional chest tightness as a non-red-flag two-specialty example. It could be urgent, and the agent can't label it safely; replaced with a BP-and-headache case. Also dropped an out-of-scope case to stay at 30
 - **Agent was wrong about:** n/a yet. Red-flag and specialty labels are unreviewed and are the likeliest place for errors
 - **Evals / tests added:** 5 structural tests (counts, fields, `w1-017`, red-flag must-nots, coverage)
+
+### W1 Find my doctor graph (Lane 3)
+- **PR / change:** `services/scheduling/` (redflags, specialty, wording, repo, graph, api, evalhook, tests)
+- **Agent proposed:** rules-first LangGraph with every patient-facing path routed through one guard node; crosswalk-then-LLM matching with the model limited to the validated slug list; booking as one transaction with a slot row lock, capacity count and idempotency key; an in-memory twin of the repository so most tests need no database; graph thread id scoped as `patient:session`
+- **Accepted:** all of it (pending human review)
+- **Rejected, and why:** letting the LLM write the shortlist and confirmation text (template text is deterministic and cannot diagnose); a new ticket table for the emergency desk (migrations belong to Lane 2, so the audit trail stands in); redacting parts of unsafe text (the guard replaces the whole message, since a half-redacted sentence can still mislead)
+- **Agent was wrong about:** the first crosswalk run failed w1-011 because "no rash" counted as evidence for dermatology; negation had only been built into the red-flag rules. Fixed by applying the same clause-level negation to the crosswalk. Also: the 17/17 specialty score is flattering, since the crosswalk was written while reading these same cases
+- **Evals / tests added:** 97 tests: red-flag recall on every red case plus no false alarm on the non-red ones, negation, graph order, guard red-team (fails with the guard off), booking races (8 threads, one winner), idempotent replay, resume on a fresh graph from the Postgres checkpointer, all 30 W1 cases through `run_w1_case`
