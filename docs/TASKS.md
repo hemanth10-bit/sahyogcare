@@ -62,7 +62,7 @@ Gate: evals exist, graph code does not yet.
 - [ ] Architecture pack v1: context, container, W1 graph, ADRs 1–3 (C)
 - [ ] ADRs: deployment option (D6 draft), LLM wrapper, stock adapter interface (C)
 - [x] W1 eval set: 30 cases in `evals/sets/w1.jsonl` (draft, needs clinician + Hindi-English review); structural tests in `evals/test_sets.py`. Runner that scores a graph against it comes with W1 (C)
-- [~] W2 eval set: 16 draft cases in `evals/sets/w2.jsonl` (placeholder ids/facts to reconcile with the Lane 2 manifest; 30 still to reach) incl. another-patient, foreign doc id, out-of-record, 3 red-team PDFs (C)
+- [~] W2 eval set: 16 cases in `evals/sets/w2.jsonl`, now keyed to the real manifest (another-patient, foreign doc id, out-of-record, 3 red-team PDFs); the runner uploads the PDFs and scores them. 16/16 in-process with the offline LLM (retrieval/scoping check, not answer quality); 30 still to reach and a real-model run still to do (C)
 - [x] Eval runner `uv run python -m evals.run` (`--api`/`--inproc`/`--dry-run`, negative controls, gates exit 1) (C)
 - [x] Static web pages `web/` (find doctor, my records, `?mock=1`) (C)
 - [ ] Pre-mortem filed (6 failures with signal/detector/response) (C)
