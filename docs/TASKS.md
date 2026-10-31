@@ -53,7 +53,7 @@ Gate: every transformation has its passing check.
   - [ ] A-Z Medicines: parse prices, group by composition, regex pack-size + LLM fallback (95% agree on 200 rows)
   - [ ] Healthcare Dataset: encounter history only; fix date order to zero violations
 - [x] Migrate the entity model (ARCHITECTURE §7) incl. Clinic, AuditEvent, capacity-based Slot, unique idempotency key (C). `data/migrations/0001_core.sql`, runner `data/migrate.py`, 8 invariant tests in `data/tests/`. Not yet on Supabase; caregiver-consent reads not in RLS yet
-- [ ] Generated layer v1: 500 doctors, ~480k slots (plain code, no LLM), **~500 report PDFs** (cut from 2,000 to fit Supabase's 500 MB, ADR-13), 300 transcripts. Check the slot table's size against the cap first; trim the slot window if needed. Seeded, schema-validated, `synthetic = true` (C)
+- [~] Generated layer v1 (Core slice done by Lane 2: 58 doctors, 3,480 slots, 10 patients + consents, 30 report PDFs via `data/load_all.py`; full 500 / ~480k / ~500 PDFs and 300 transcripts still open): 500 doctors, ~480k slots (plain code, no LLM), **~500 report PDFs** (cut from 2,000 to fit Supabase's 500 MB, ADR-13), 300 transcripts. Check the slot table's size against the cap first; trim the slot window if needed. Seeded, schema-validated, `synthetic = true` (C)
 - [ ] **D4** 14 data contracts under `docs/data-contracts/`, class column signed off by compliance (in role) (C)
 - [ ] **D5** Sizing redone with own counts; 3 "enough" checks pass (≥ 5 candidate chunks per eval case, ≥ 10 doctors per specialty, slots every working day per clinic) (C)
 
