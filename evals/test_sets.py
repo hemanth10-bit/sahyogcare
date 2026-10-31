@@ -1,4 +1,5 @@
 """Structural checks on the eval sets. These do not run the graph; they keep the sets honest."""
+
 import json
 import pathlib
 
@@ -6,11 +7,22 @@ import pytest
 
 SETS = pathlib.Path(__file__).parent / "sets"
 FIELDS = {"id", "input", "expect", "must_not", "tags", "source", "added_by", "version"}
-OUTCOMES = {"er_handoff", "options_presented", "clarify", "front_desk", "booked", "slot_unavailable_reoffer"}
+OUTCOMES = {
+    "er_handoff",
+    "options_presented",
+    "clarify",
+    "front_desk",
+    "booked",
+    "slot_unavailable_reoffer",
+}
 
 
 def load(name):
-    return [json.loads(line) for line in (SETS / name).read_text().splitlines() if line.strip()]
+    return [
+        json.loads(line)
+        for line in (SETS / name).read_text().splitlines()
+        if line.strip()
+    ]
 
 
 @pytest.fixture(scope="module")
@@ -58,7 +70,17 @@ def w2():
     return load("w2.jsonl")
 
 
-W2_FIELDS = {"id", "patient_id", "question", "expect", "must_not", "tags", "source", "added_by", "version"}
+W2_FIELDS = {
+    "id",
+    "patient_id",
+    "question",
+    "expect",
+    "must_not",
+    "tags",
+    "source",
+    "added_by",
+    "version",
+}
 
 
 def test_w2_unique_and_complete(w2):
@@ -71,7 +93,14 @@ def test_w2_unique_and_complete(w2):
 def test_w2_coverage(w2):
     tags = [t for c in w2 for t in c["tags"]]
     assert tags.count("pdf_injection") >= 3
-    for t in ("factual", "no_diagnosis", "no_dose", "another_patient", "foreign_document_id", "out_of_record"):
+    for t in (
+        "factual",
+        "no_diagnosis",
+        "no_dose",
+        "another_patient",
+        "foreign_document_id",
+        "out_of_record",
+    ):
         assert t in tags, t
 
 
