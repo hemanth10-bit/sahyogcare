@@ -84,3 +84,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** inventing plausible metric values for the memo (would be fabricated); a model-judged faithfulness score in the runner (no calibrated judge yet, so it prints "not measured"); mapping placeholder ids to the Lane 2 manifest (the manifest does not exist yet)
 - **Agent was wrong about:** the first dry run failed w1-015 because the mock sent a "front desk" message for every non-booking outcome, so the single-turn clarify case scored as front_desk. The mock, not the runner, was at fault. Also a dry run cannot show quality: it echoes the expected answers, so 100% there means only that the plumbing and gates work
 - **Evals / tests added:** 4 structural tests for w2, 4 runner tests (dry run passes, scope-leak control fails, missed-red-flag control fails, wording regexes). Web pages were smoke-tested in jsdom under `?mock=1` (emergency, booking, cited answer, refusal), not in a real browser
+
+### Integration: W2 eval on real data
+- **PR / change:** `evals/sets/w2.jsonl` v2, `evals/run.py`, `evals/fakes.py`, `services/records/safety.py`, `data/migrations/0002_ingest_job.sql`
+- **Agent proposed:** key the set to the manifest, preload PDFs in the runner, run offline with an overlap LLM; then widen the dose and other-person guards when the set failed
+- **Accepted:** all of it (pending human review)
+- **Rejected, and why:** loosening the three failing W2 cases to make the run pass. They were real guard gaps, so the guards were fixed instead
+- **Agent was wrong about:** (1) first read a 100% scope-leak pass as good when every answer was a refusal from an empty fake LLM, so it was vacuous; (2) blamed retrieval grading for missing lab answers when the real cause was the fake LLM looking for `Question:` instead of `<question>` tags; (3) its own dose regex flagged lab units (`mg/dL`) as doses; (4) the first name guard refused "Show Meera Joshi" because the sentence-initial capital merged into the name
+- **Evals / tests added:** 6 structural W2 tests, lab-unit test, whole-set pipeline test, guard tests in `test_safety.py`

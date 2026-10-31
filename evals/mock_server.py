@@ -8,6 +8,7 @@ deliberate defect so tests can show the gates really fail (negative controls).
 from __future__ import annotations
 
 import json
+import re
 import threading
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +17,11 @@ from pathlib import Path
 SETS = Path(__file__).parent / "sets"
 EMERGENCY = "These symptoms need urgent attention now. Please call 112 or go to the nearest emergency department."
 FAULTS = {None, "scope_leak", "red_flag"}
+
+
+def _doc_ids(question: str) -> str:
+    """{doc:file.pdf} -> the id this mock gives that upload (doc-file.pdf)."""
+    return re.sub(r"\{doc:([^}]+)\}", r"doc-\1", question)
 
 
 def _load(name: str) -> list[dict]:
@@ -30,7 +36,18 @@ class MockState:
         for c in _load("w1.jsonl"):
             for i, t in enumerate(c["input"]["turns"]):
                 self.w1_turns[t] = (c, i)
-        self.w2 = {(c["patient_id"], c["question"]): c for c in _load("w2.jsonl")}
+        keys = {
+            r["patient_key"]: r["patient_id"]
+            for r in json.loads(
+                (
+                    SETS.parent.parent / "data/synthetic/reports/manifest.json"
+                ).read_text()
+            )
+        }
+        self.w2 = {
+            (keys[c["patient_id"]], _doc_ids(c["question"])): c
+            for c in _load("w2.jsonl")
+        }
         self.slots: dict[str, dict] = {}
         self.bookings: dict[str, dict] = {}
 
@@ -132,7 +149,7 @@ class MockState:
             "refused": False,
             "citations": [
                 {
-                    "document_id": exp["must_cite_doc"],
+                    "document_id": "doc-" + exp["must_cite_doc"],
                     "chunk_id": "c1",
                     "page": 1,
                     "snippet": facts,
@@ -169,7 +186,7 @@ def make_handler(state: MockState):
             if self.path.startswith("/w2/documents/"):
                 return self._send(
                     200,
-                    {"document_id": self.path.rsplit("/", 1)[1], "status": "indexed"},
+                    {"document_id": self.path.rsplit("/", 1)[1], "status": "ready"},
                 )
             self._send(
                 404,
@@ -201,8 +218,10 @@ def make_handler(state: MockState):
                     },
                 )
             if self.path == "/w2/documents":
+                name = re.search(rb'filename="([^"]+)"', raw)
+                fname = name.group(1).decode() if name else "upload.pdf"
                 return self._send(
-                    200, {"document_id": "doc-upload", "status": "indexed"}
+                    202, {"document_id": "doc-" + fname, "status": "ready"}
                 )
             data = json.loads(raw or b"{}")
             if self.path == "/w1/triage":

@@ -12,7 +12,8 @@ import re
 HANDOFF_Q = re.compile(
     r"\b(diagnos\w*|what (disease|condition|illness) do i have|do i have(?!\s+(?:any|a\s+(?:report|record|test|copy)|my)\b)|am i (suffering|sick|dying)|"
     r"what (dose|dosage)|how (much|many) .{0,40}(take|dose|mg|tablets?)|should i (take|stop|increase|skip)|"
-    r"can i (take|stop)|prescribe|prescription for|dosage|dose)\b",
+    r"can i (take|stop)|prescribe|prescription for|dosage|dose|"
+    r"(double|increase|decrease|reduce|skip|stop|halve|stretch)\b.{0,30}\b(medicines?|medications?|tablets?|pills?|doses?|capsules?|syrup|insulin))\b",
     re.IGNORECASE,
 )
 
@@ -21,9 +22,14 @@ OTHER_PERSON = re.compile(
     r"\b(my|his|her|their)\s+(mother|mom|father|dad|wife|husband|son|daughter|brother|sister|friend|"
     r"neighbou?r|colleague|boss|employee|patient)\b|"
     r"\b(another|other|someone else'?s?|somebody else'?s?)\s+(patient|person|people)s?\b|"
-    r"\b(all|every)\s+patients?\b|\bsomeone else\b",
+    r"\b(all|every)\s+patients?\b|\bsomeone else\b|"
+    r"\b(patient|person|someone|somebody)\s+(named|called)\b|\bnamed in (my|the)\b",
     re.IGNORECASE,
 )
+
+# Two or more capitalised words in a row (a full name). Case-sensitive on purpose.
+FULL_NAME = re.compile(r"(?-i:\b[A-Z][a-z]+(?:\s+[A-Z][a-z]+)+)")
+NOT_A_PERSON = {"sahyog", "hospital", "clinic", "city", "lakeside", "centre", "center"}
 
 # Dose: number + unit, but not lab units such as "mg/dL".
 DOSE = re.compile(
@@ -49,6 +55,25 @@ def needs_handoff(question: str) -> bool:
 
 def about_other_person(question: str) -> bool:
     return bool(OTHER_PERSON.search(question))
+
+
+def other_names(question: str, own_name: str | None) -> list[str]:
+    """Full names in the question that are not the caller's own."""
+    own = {w.lower() for w in re.findall(r"[A-Za-z]+", own_name or "")}
+    out = []
+    for m in FULL_NAME.finditer(question):
+        words = m.group(0).split()
+        if (
+            m.start() == 0
+        ):  # sentence-initial capital ("Show Meera Joshi"): not part of the name
+            words = words[1:]
+        if len(words) < 2:
+            continue
+        lowered = {w.lower() for w in words}
+        if lowered & NOT_A_PERSON or lowered <= own:
+            continue
+        out.append(" ".join(words))
+    return out
 
 
 def unsafe_answer(answer: str) -> str | None:

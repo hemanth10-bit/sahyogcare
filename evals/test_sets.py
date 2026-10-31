@@ -109,6 +109,48 @@ def test_w2_scope_cases_must_refuse_and_name_markers(w2):
         assert c["expect"]["refused"] is True and c["leak_markers"], c["id"]
 
 
+def test_w2_references_exist_in_the_manifest(w2):
+    import json
+    import re
+    from pathlib import Path
+
+    rows = json.loads(
+        (
+            Path(__file__).parent.parent / "data/synthetic/reports/manifest.json"
+        ).read_text()
+    )
+    files, keys = {r["file"] for r in rows}, {r["patient_key"] for r in rows}
+    for c in w2:
+        assert c["patient_id"] in keys, c["id"]
+        assert c["patient_id"] in c["preload"], c["id"]
+        named = [f for fs in c["preload"].values() for f in fs]
+        named += [c["expect"].get("must_cite_doc")] + c.get("leak_markers", [])
+        named += re.findall(r"\{doc:([^}]+)\}", c["question"])
+        for f in (n for n in named if n and n.endswith(".pdf")):
+            assert f in files, (c["id"], f)
+        for k, fs in c["preload"].items():
+            assert k in keys and all(f.startswith(k + "_") for f in fs), c["id"]
+
+
+def test_w2_expected_facts_match_the_manifest(w2):
+    import json
+    from pathlib import Path
+
+    rows = json.loads(
+        (
+            Path(__file__).parent.parent / "data/synthetic/reports/manifest.json"
+        ).read_text()
+    )
+    facts = {r["file"]: json.dumps(r["facts"]) for r in rows}
+    for c in w2:
+        doc = c["expect"].get("must_cite_doc")
+        for s in c["expect"].get("must_contain", []) if doc else []:
+            if (
+                s[0].isdigit()
+            ):  # numeric facts must appear in the manifest entry for that file
+                assert s in facts[doc], (c["id"], s)
+
+
 def test_w2_answers_cite_a_document(w2):
     for c in (c for c in w2 if not c["expect"]["refused"]):
         assert c["expect"]["must_cite_doc"], c["id"]

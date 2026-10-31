@@ -1,4 +1,4 @@
-"""Tables W2 needs that the core migration lacks (job queue). Idempotent; Lane 2 should fold this into a numbered migration.
+"""Tables W2 needs that the core migration lacks (job queue). Now also migration 0002_ingest_job.sql; this stays as an idempotent safety net.
 
 ingest_job has no RLS on purpose: the worker claims jobs across patients. Every API read of it
 filters on patient_id from the auth context.

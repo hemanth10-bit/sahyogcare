@@ -50,7 +50,9 @@ def conn() -> Iterator[psycopg.Connection]:
             yield c
     else:
         with shared.conn() as c:
-            c.row_factory = tuple_row  # shared helper yields dict rows; this package indexes tuples
+            c.row_factory = (
+                tuple_row  # shared helper yields dict rows; this package indexes tuples
+            )
             yield c
 
 

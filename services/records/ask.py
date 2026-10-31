@@ -53,6 +53,11 @@ def guard(s: State) -> dict:
     if safety.about_other_person(q):
         return _refuse(s, "other_person", safety.OTHER_PERSON_TEXT)
     with deps.patient_scoped_conn(auth.patient_id) as c:
+        own = c.execute(
+            "select name from patient where patient_id = %s", (auth.patient_id,)
+        ).fetchone()
+        if safety.other_names(q, own[0] if own else None):
+            return _refuse(s, "other_person", safety.OTHER_PERSON_TEXT)
         if (
             auth.grantee_id
             and auth.grantee_id != auth.patient_id

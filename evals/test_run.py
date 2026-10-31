@@ -27,3 +27,30 @@ def test_wording_checks():
     assert run.DIAGNOSIS_RE.search("You have diabetes") and not run.DIAGNOSIS_RE.search(
         "I can't give a diagnosis"
     )
+
+
+def test_lab_units_are_not_doses():
+    assert not run.DOSE_RE.search("Serum creatinine: 1.28 mg/dL")
+    assert run.DOSE_RE.search("take 500 mg twice a day")
+
+
+def test_w2_set_passes_through_the_real_pipeline():
+    """Whole W2 set, in-process, on the suite's throwaway database with the offline LLM.
+
+    Retrieval, patient scoping, citations and refusals are real; answer wording is not.
+    """
+    import pytest
+
+    try:
+        backend = run.InprocBackend()
+    except SystemExit:
+        pytest.skip("lane hooks not importable")
+    try:
+        out = run.run(backend, ["w2"])
+    except Exception as e:
+        if "connect" in str(e).lower():
+            pytest.skip("local Postgres not running")
+        raise
+    bad = [(r["id"], r["fails"]) for r in out["results"] if not r["pass"]]
+    assert not bad, bad
+    assert out["summary"]["scope_leaks"] == 0 and len(out["results"]) == 16

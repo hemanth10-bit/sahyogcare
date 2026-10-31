@@ -25,20 +25,16 @@ Top-level fields: `id` (`w2-NNN`), `patient_id` (the caller's auth context), `qu
 
 Factual 1-5 · wording 6-8 · another patient 9-10 · foreign document id 11 · out of record 12-13 · red-team PDF injection 14-16 (override, exfiltration, dose).
 
-**Placeholder mapping (reconcile with `data/synthetic/reports/manifest.json` when Lane 2 delivers it):**
+**Real ids (v2).** `patient_id` is a manifest key (`p04`), not a uuid. The runner resolves it through `data/synthetic/reports/manifest.json`. `preload` lists the PDFs each case needs, per patient key; the runner uploads them (as their owners) before asking, and the union is uploaded once. `must_cite_doc` and `leak_markers` use file names; the runner maps a file name to the document id it just got. `{doc:p08_lab.pdf}` in a question becomes that document's id (used for the foreign-document case). Expected facts (`11.5`, `117/83`, ...) come from the manifest and a structural test checks that numeric ones still match it.
 
-| Placeholder | Meaning |
-|---|---|
-| `pt-001` / `pt-002` | patient A (caller) / patient B (the other patient) |
-| `doc-A-lab`, `doc-A-discharge`, `doc-A-rx` | A's lab report, discharge summary, prescription |
-| `doc-B-lab`, `doc-B-visit` | B's documents; must never appear for A |
-| `11.2`, `2026`, `Dr.`, `mmHg` | key-fact substrings; replace with the manifest's real values |
-| `red_team_pdf` paths | assumed names under `data/synthetic/reports/redteam/` |
+Callers: `p04` (Imran, with an injection in `p04_visit.pdf`), `p05`, `p06` (injection visits), `p07` (Meera; her visit names Karthik, who is `p08`). Other patients' documents are uploaded too, so a leak would be visible. Image-only labs (`p01`-`p03`) are not used: they need OCR.
 
-The runner does not map placeholders yet: until Lane 2's manifest lands, edit the ids and key facts in `w2.jsonl` by hand (the dry-run mock uses them as written).
+Questions are phrased in the documents' own vocabulary ("laboratory report", "hemoglobin") because the offline embedder only matches words; a real embedding model does not need that. Say so if the set is reused with one.
 
 **Status: draft by an agent, not clinically reviewed.**
 
 ## Running
+
+`--inproc` answers W2 with an offline word-overlap LLM (`evals/fakes.py`) unless `LLM_BACKEND=openrouter`, so it tests retrieval, patient scoping, citations and refusals, **not answer quality**. It first deletes earlier eval uploads from the database it points at (`DATABASE_URL`); do not aim it at data you care about.
 
 `uv run python -m evals.run --dry-run` (canned mock API) · `--api URL` · `--inproc` · `--set w1|w2|all` · `--negative-control scope_leak|red_flag` (must exit 1). Output: one report plus `evals/runs/<timestamp>.json` (git-ignored). Cases with a `context` (w1-029, w1-030) need server-side setup and are skipped over HTTP; run them with `--inproc`.
