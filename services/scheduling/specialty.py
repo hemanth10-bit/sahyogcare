@@ -119,20 +119,25 @@ class NullLLM:
 
 
 def load_crosswalk() -> dict[str, list[tuple[str, float]]]:
-    """Prefer Lane 2's validated crosswalk if it is importable and shaped slug -> [(regex, weight)|regex]."""
+    """Lane 3's drafted patterns, plus Lane 2's `keyword -> slug` crosswalk as extra word matches.
+
+    Lane 2's list is coarser (plain keywords, no negation), so it only adds to the defaults and
+    never replaces them. Both are unreviewed clinical content.
+    """
+    out = {slug: list(items) for slug, items in DEFAULT_CROSSWALK.items()}
     try:
         from data.specialties import CROSSWALK  # type: ignore[import-not-found]
     except Exception:  # noqa: BLE001
-        return DEFAULT_CROSSWALK
-    out: dict[str, list[tuple[str, float]]] = {}
+        return out
     try:
-        for slug, items in dict(CROSSWALK).items():
-            out[slug] = [
-                (i, 1.0) if isinstance(i, str) else (i[0], float(i[1])) for i in items
-            ]
+        known = {p for items in out.values() for p, _ in items}
+        for keyword, slug in dict(CROSSWALK).items():
+            pattern = rf"\b{re.escape(str(keyword))}\b"
+            if isinstance(slug, str) and pattern not in known:
+                out.setdefault(slug, []).append((pattern, 1.0))
     except Exception:  # noqa: BLE001
-        return DEFAULT_CROSSWALK
-    return out or DEFAULT_CROSSWALK
+        return {slug: list(items) for slug, items in DEFAULT_CROSSWALK.items()}
+    return out
 
 
 @dataclass(frozen=True)

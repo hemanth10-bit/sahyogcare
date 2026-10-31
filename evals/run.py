@@ -154,7 +154,11 @@ class InprocBackend:
             ) from e
 
     def run_w1(self, case):
-        return self.w1.run_w1_case(case)
+        r = dict(self.w1.run_w1_case(case))
+        # The hook returns an eval summary (`outcome`, `doctors` count); give it the HTTP-ish fields the scorer reads.
+        if not r.get("options") and r.get("doctors"):
+            r["options"] = [{}] * int(r["doctors"])
+        return r
 
     def run_w2(self, case):
         return self.w2.run_w2_case(case)
@@ -164,6 +168,8 @@ class InprocBackend:
 
 
 def outcome_of(resp: dict) -> str:
+    if resp.get("outcome"):  # in-process hook result
+        return resp["outcome"]
     st = resp.get("status")
     if st == "red_flag":
         return "er_handoff"

@@ -18,7 +18,7 @@ ADMIN = os.environ.get(
 )
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="module")
 def dburl():
     name = "w2_test_" + uuid.uuid4().hex[:8]
     try:

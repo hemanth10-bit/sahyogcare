@@ -88,7 +88,10 @@ def _conn() -> Iterator:
     except Exception:  # noqa: BLE001
         shared_conn = None
     if shared_conn is not None:
+        from psycopg.rows import tuple_row
+
         with shared_conn() as c:
+            c.row_factory = tuple_row  # shared helper yields dict rows; this module indexes tuples
             yield c
         return
     import psycopg
