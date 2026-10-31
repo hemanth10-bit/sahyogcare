@@ -1,0 +1,80 @@
+"""FastAPI app. Lane routers are mounted when their packages exist so the app boots before lanes merge."""
+import logging
+import os
+import uuid
+
+import psycopg
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+
+from api.auth import get_patient_id, issue_token
+from api.errors import install_handlers
+from services.agent.db import database_url
+
+log = logging.getLogger("sahyog.api")
+
+
+class LoginIn(BaseModel):
+    patient_id: uuid.UUID
+
+
+class LoginOut(BaseModel):
+    token: str
+
+
+def _mount_lanes(app: FastAPI) -> list[str]:
+    mounted = []
+    try:
+        from services.scheduling.api import build_router as w1
+        app.include_router(w1(get_patient_id), prefix="/w1")
+        mounted.append("w1")
+    except ImportError:
+        log.info("W1 router not present; skipped")
+    try:
+        from services.records.api import build_router as w2
+        app.include_router(w2(get_patient_id), prefix="/w2")
+        mounted.append("w2")
+    except ImportError:
+        log.info("W2 router not present; skipped")
+    return mounted
+
+
+def create_app() -> FastAPI:
+    app = FastAPI(title="Sahyog Care Companion", docs_url="/docs")
+    install_handlers(app)
+
+    origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+    # CORS is limited to configured origins; empty list means none
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
+                       allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Trace-Id"],
+                       expose_headers=["X-Trace-Id"])
+
+    @app.middleware("http")
+    async def trace(request: Request, call_next):
+        request.state.trace_id = request.headers.get("X-Trace-Id") or uuid.uuid4().hex
+        # Vercel forwards the original /api/... path; the app serves from the root (docs/API-CONTRACT.md)
+        path = request.scope["path"]
+        if path == "/api" or path.startswith("/api/"):
+            request.scope["path"] = path[4:] or "/"
+        resp = await call_next(request)
+        resp.headers["X-Trace-Id"] = request.state.trace_id
+        return resp
+
+    @app.get("/health")
+    def health():
+        try:
+            with psycopg.connect(database_url(), connect_timeout=2) as c:
+                c.execute("select 1")
+            db = True
+        except Exception:  # noqa: BLE001 - health must never raise
+            db = False
+        return {"status": "ok", "db": db}
+
+    @app.post("/auth/login", response_model=LoginOut)
+    def login(body: LoginIn):
+        # stub OTP (ADR-08): no code is checked; any known-format patient id gets a token
+        return LoginOut(token=issue_token(str(body.patient_id)))
+
+    app.state.lanes = _mount_lanes(app)
+    return app
