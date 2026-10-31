@@ -44,3 +44,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** a case for exertional chest tightness as a non-red-flag two-specialty example. It could be urgent, and the agent can't label it safely; replaced with a BP-and-headache case. Also dropped an out-of-scope case to stay at 30
 - **Agent was wrong about:** n/a yet. Red-flag and specialty labels are unreviewed and are the likeliest place for errors
 - **Evals / tests added:** 5 structural tests (counts, fields, `w1-017`, red-flag must-nots, coverage)
+
+### Platform lane: API, agent adapters, Vercel/Supabase hosting
+- **PR / change:** `docs/API-CONTRACT.md`, `docs/adr/ADR-15-vercel-supabase.md`, `api/`, `services/agent/{llm,embed,db,checkpointer}.py`, `infra/`, `vercel.json`
+- **Agent proposed:** stdlib HMAC tokens instead of a JWT library; an in-process idempotency replay store backed by the existing DB unique columns; the single LLM adapter returning schema defaults as its fallback; `set local role sahyog_app` plus `set_config(..., true)` in one transaction
+- **Accepted:** all of it (pending human review)
+- **Rejected, and why:** a new migration for a generic idempotency table (data lane owns migrations, and the appointment key already exists); a PyJWT dependency (one more pin for a stub issuer); bumping any pinned dependency
+- **Agent was wrong about:** planned to add a Vercel `api/requirements.txt` straight from `uv export`, but that pulls Presidio and spaCy and would likely blow the function size cap; had to add an export script that skips them, and I still have not verified Vercel reads that file instead of `pyproject.toml`. Also wrote a code comment claiming middleware order made CORS cover error responses, which was not true; corrected it. Ruff (BLE001, SIM117) flagged my broad excepts and nested `with` on the first pass
+- **Evals / tests added:** 31 tests (adapter fake, schema fallback, timeout/retry, daily cap, no prompt in logs, auth tamper/expiry, lane mounting and bearer requirement, CORS, idempotency, scope helper sets `app.patient_id` and hides other patients)
