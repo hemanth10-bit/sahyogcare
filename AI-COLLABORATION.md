@@ -44,3 +44,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** a case for exertional chest tightness as a non-red-flag two-specialty example. It could be urgent, and the agent can't label it safely; replaced with a BP-and-headache case. Also dropped an out-of-scope case to stay at 30
 - **Agent was wrong about:** n/a yet. Red-flag and specialty labels are unreviewed and are the likeliest place for errors
 - **Evals / tests added:** 5 structural tests (counts, fields, `w1-017`, red-flag must-nots, coverage)
+
+### Lane 2: specialties crosswalk, seed, synthetic report PDFs
+- **PR / change:** `data/specialties.py`, `data/people.py`, `data/seed.py`, `data/gen_reports.py`, `data/load_all.py`, `data/tests/test_seed.py`, `data/synthetic/reports/`
+- **Agent proposed:** 18 specialty slugs with a keyword crosswalk (unreviewed by a clinician); uuid5 ids plus `ON CONFLICT DO NOTHING` for an idempotent seed; hand-written minimal PDFs for text reports and Pillow for the image-only ones
+- **Accepted:** all of it, pending review. 58 doctors (3 per specialty, 4 for four common ones), 3,480 slots, 10 patients with self-consent, 30 PDFs (0.3 MB, committed)
+- **Rejected, and why:** adding reportlab/fpdf2 (a new dependency for a one-page text layout); random uuid4 ids (reseeding would duplicate rows and the manifest could not name patient ids before a database exists); slot window relative to today (reseeding on another day would add slots)
+- **Agent was wrong about:** assumed the compose database on 5432 would be free and the Docker daemon up; it was not running, and another lane already had a container on 55432, so I started a private one on 55433. Also ran `ruff format data` over the whole folder, which rewrote `migrate.py` and `test_schema.py` from other lanes; reverted those two files
+- **Evals / tests added:** 10 data tests (crosswalk slugs, every w1.jsonl slug exists, idempotent seed, counts, 3 doctors per specialty, no slot overlap, all synthetic, manifest matches files, text-layer flag matches the PDF, committed manifest is current). No red-team guardrail yet: the injection and cross-patient PDFs are inputs for Lane 4/5

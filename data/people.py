@@ -2,6 +2,7 @@
 
 All names and numbers are invented. IDs are uuid5 of a fixed namespace, so reseeding is idempotent.
 """
+
 import uuid
 from dataclasses import dataclass
 

@@ -5,6 +5,7 @@ random generator is seeded. Re-running adds nothing. Core-tier size (>= 3 doctor
 targets >= 10 per specialty and ~480k slots (ADR-13), which would not fit the demo database cap yet.
 Slot window starts at a fixed Monday (SEED_START env overrides) so reseeding on another day stays idempotent.
 """
+
 import datetime as dt
 import os
 import random
@@ -27,16 +28,85 @@ CLINICS = [
     ("Sahyog Lakeside Clinic", "Bengaluru", "clinic"),
     ("Sahyog Riverside Clinic", "Pune", "clinic"),
 ]
-EXTRA_DOCTORS = {"general_medicine": 1, "pediatrics": 1, "orthopedics": 1, "dermatology": 1}  # on top of 3 each
+EXTRA_DOCTORS = {
+    "general_medicine": 1,
+    "pediatrics": 1,
+    "orthopedics": 1,
+    "dermatology": 1,
+}  # on top of 3 each
 
-FIRST = ["Aarav", "Meenakshi", "Suresh", "Priya", "Vikram", "Kavita", "Arjun", "Nandini", "Rajesh", "Divya",
-         "Sanjay", "Pooja", "Mohan", "Revathi", "Anil", "Shalini", "Gopal", "Neha", "Prakash", "Swati",
-         "Ramesh", "Lata", "Naveen", "Geeta", "Yusuf", "Ayesha", "Tarun", "Bhavna", "Ashok", "Rekha"]
-LAST = ["Iyer", "Menon", "Rao", "Patil", "Nair", "Gupta", "Reddy", "Kapoor", "Bose", "Hegde",
-        "Chopra", "Pillai", "Mishra", "Shetty", "Banerjee", "Naidu", "Khan", "Desai", "Varma", "Thakur"]
-LANGS = [["en", "hi"], ["en", "kn"], ["en", "hi", "mr"], ["en"], ["en", "hi", "kn"], ["en", "ta"]]
+FIRST = [
+    "Aarav",
+    "Meenakshi",
+    "Suresh",
+    "Priya",
+    "Vikram",
+    "Kavita",
+    "Arjun",
+    "Nandini",
+    "Rajesh",
+    "Divya",
+    "Sanjay",
+    "Pooja",
+    "Mohan",
+    "Revathi",
+    "Anil",
+    "Shalini",
+    "Gopal",
+    "Neha",
+    "Prakash",
+    "Swati",
+    "Ramesh",
+    "Lata",
+    "Naveen",
+    "Geeta",
+    "Yusuf",
+    "Ayesha",
+    "Tarun",
+    "Bhavna",
+    "Ashok",
+    "Rekha",
+]
+LAST = [
+    "Iyer",
+    "Menon",
+    "Rao",
+    "Patil",
+    "Nair",
+    "Gupta",
+    "Reddy",
+    "Kapoor",
+    "Bose",
+    "Hegde",
+    "Chopra",
+    "Pillai",
+    "Mishra",
+    "Shetty",
+    "Banerjee",
+    "Naidu",
+    "Khan",
+    "Desai",
+    "Varma",
+    "Thakur",
+]
+LANGS = [
+    ["en", "hi"],
+    ["en", "kn"],
+    ["en", "hi", "mr"],
+    ["en"],
+    ["en", "hi", "kn"],
+    ["en", "ta"],
+]
 
-COUNT_TABLES = ["specialty", "clinic", "doctor", "slot", "patient", "consent", "document"]
+COUNT_TABLES = [
+    "specialty",
+    "clinic",
+    "doctor",
+    "slot",
+    "patient",
+    "consent",
+    "document",
+]
 
 
 def build_doctors(rng: random.Random) -> list[dict]:
@@ -49,14 +119,18 @@ def build_doctors(rng: random.Random) -> list[dict]:
                 if name not in names:
                     names.add(name)
                     break
-            out.append({
-                "id": stable_id("doctor", name),
-                "specialty": spec,
-                "clinic": stable_id("clinic", CLINICS[rng.randrange(len(CLINICS))][0]),
-                "name": name,
-                "languages": rng.choice(LANGS),
-                "block": rng.choice([9, 14]),
-            })
+            out.append(
+                {
+                    "id": stable_id("doctor", name),
+                    "specialty": spec,
+                    "clinic": stable_id(
+                        "clinic", CLINICS[rng.randrange(len(CLINICS))][0]
+                    ),
+                    "name": name,
+                    "languages": rng.choice(LANGS),
+                    "block": rng.choice([9, 14]),
+                }
+            )
     return out
 
 
@@ -66,7 +140,10 @@ def slot_times(block_hour: int) -> list[dt.datetime]:
     while added < WORKING_DAYS:
         if day.weekday() < 5:
             base = dt.datetime.combine(day, dt.time(block_hour), tzinfo=IST)
-            times += [base + timedelta(minutes=SLOT_MINUTES * i) for i in range(SLOTS_PER_BLOCK)]
+            times += [
+                base + timedelta(minutes=SLOT_MINUTES * i)
+                for i in range(SLOTS_PER_BLOCK)
+            ]
             added += 1
         day += timedelta(days=1)
     return times
@@ -76,35 +153,66 @@ def seed(url: str = DB) -> dict[str, int]:
     rng = random.Random(SEED)
     doctors = build_doctors(rng)
     with psycopg.connect(url) as conn, conn.cursor() as cur:
-        cur.executemany("insert into specialty (name) values (%s) on conflict (name) do nothing",
-                        [(s,) for s in SPECIALTIES])
-        spec_id = dict(cur.execute("select name, specialty_id from specialty").fetchall())
+        cur.executemany(
+            "insert into specialty (name) values (%s) on conflict (name) do nothing",
+            [(s,) for s in SPECIALTIES],
+        )
+        spec_id = dict(
+            cur.execute("select name, specialty_id from specialty").fetchall()
+        )
         cur.executemany(
             "insert into clinic (clinic_id, name, city, kind) values (%s,%s,%s,%s) on conflict do nothing",
-            [(stable_id("clinic", n), n, c, k) for n, c, k in CLINICS])
+            [(stable_id("clinic", n), n, c, k) for n, c, k in CLINICS],
+        )
         cur.executemany(
             "insert into doctor (doctor_id, specialty_id, clinic_id, name, languages, synthetic) "
             "values (%s,%s,%s,%s,%s,true) on conflict do nothing",
-            [(d["id"], spec_id[d["specialty"]], d["clinic"], d["name"], d["languages"]) for d in doctors])
+            [
+                (
+                    d["id"],
+                    spec_id[d["specialty"]],
+                    d["clinic"],
+                    d["name"],
+                    d["languages"],
+                )
+                for d in doctors
+            ],
+        )
         cur.executemany(
             "insert into slot (slot_id, doctor_id, clinic_id, starts_at, capacity) values (%s,%s,%s,%s,1) "
             "on conflict (doctor_id, starts_at) do nothing",
-            [(stable_id("slot", f"{d['id']}:{t.isoformat()}"), d["id"], d["clinic"], t)
-             for d in doctors for t in slot_times(d["block"])])
+            [
+                (
+                    stable_id("slot", f"{d['id']}:{t.isoformat()}"),
+                    d["id"],
+                    d["clinic"],
+                    t,
+                )
+                for d in doctors
+                for t in slot_times(d["block"])
+            ],
+        )
         cur.executemany(
             "insert into patient (patient_id, name, dob, phone, language, synthetic) values (%s,%s,%s,%s,%s,true) "
             "on conflict do nothing",
-            [(p.patient_id, p.name, p.dob, p.phone, p.language) for p in PATIENTS])
+            [(p.patient_id, p.name, p.dob, p.phone, p.language) for p in PATIENTS],
+        )
         # self-consent: the patient is their own grantee, so W2 has a valid consent row to enforce on expires_at
         cur.executemany(
             "insert into consent (consent_id, patient_id, grantee_id, scope, purpose, expires_at) "
             "values (%s,%s,%s,'LABS','self_access','2027-12-31T00:00:00+05:30') on conflict do nothing",
-            [(stable_id("consent", p.key), p.patient_id, p.patient_id) for p in PATIENTS])
+            [
+                (stable_id("consent", p.key), p.patient_id, p.patient_id)
+                for p in PATIENTS
+            ],
+        )
         return counts(conn)
 
 
 def counts(conn: psycopg.Connection) -> dict[str, int]:
-    return {t: conn.execute(f"select count(*) from {t}").fetchone()[0] for t in COUNT_TABLES}
+    return {
+        t: conn.execute(f"select count(*) from {t}").fetchone()[0] for t in COUNT_TABLES
+    }
 
 
 if __name__ == "__main__":
