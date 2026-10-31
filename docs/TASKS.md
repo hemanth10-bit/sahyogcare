@@ -73,11 +73,11 @@ Gate: red-flag recall 100% on the set.
 ## Phase 5 — W2 My records (days 8–9)
 Day 8: sealed change request arrives. Run the two-hour re-plan, record ADR, tell the client the same day, add its cases to evals before code.
 - [ ] Two-hour re-plan + ADR (C)
-- [ ] Ingest graph on queue worker: parse + OCR fallback → PHI tag → chunk → batched embeddings (cached by hash) → pgvector HNSW → link to patient; status endpoint (C)
-- [ ] Ask graph: scope guard → SQL-filtered retrieval → grade context → cited answer → safety check → hand-off (C)
-- [ ] Consent table + expiry enforcement + caregiver flow (C)
-- [ ] AuditEvent on every record read (actor, role, purpose, record, time, trace id) (C)
-- [ ] Foreign-doc-id check; red-team PDF test passes and **fails when filter is removed** (C)
+- [x] (Lane 4, branch worktree-agent-a33256ecdab84bd70; Postgres `ingest_job` table, in-process worker; OCR optional) Ingest graph on queue worker: parse + OCR fallback → PHI tag → chunk → batched embeddings (cached by hash) → pgvector HNSW → link to patient; status endpoint (C)
+- [x] (Lane 4) Ask graph: scope guard → SQL-filtered retrieval → grade context → cited answer → safety check → hand-off (C)
+- [~] (Lane 4) Consent table + expiry enforcement done as a single row check; caregiver flow deliberately not built (C)
+- [x] (Lane 4) AuditEvent on every record read (actor, role, purpose, record, time, trace id) (C)
+- [x] (Lane 4; negative control run) Foreign-doc-id check; red-team PDF test passes and **fails when filter is removed** (C)
 - [ ] Async parallel ingest with `Send` + bounded pool (A)
 
 ## Phase 6 — Depth days (days 10–11)
