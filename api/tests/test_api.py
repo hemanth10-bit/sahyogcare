@@ -124,3 +124,13 @@ def test_unhandled_error_has_contract_shape():
     r = TestClient(app, raise_server_exceptions=False).get("/boom")
     assert r.status_code == 500 and r.json()["error"]["code"] == "internal"
     assert "secret" not in r.text
+
+
+def test_pages_are_served_and_api_routes_still_win(client):
+    # Vercel sends every path to this app, so the pages must come from here (not a static output dir)
+    home = client.get("/")
+    assert home.status_code == 200 and "text/html" in home.headers["content-type"]
+    assert client.get("/find-doctor.html").status_code == 200
+    assert client.get("/app.js").status_code == 200
+    assert client.get("/api/health").json()["status"] == "ok"
+    assert client.get("/health").json()["status"] == "ok"

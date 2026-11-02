@@ -1,11 +1,13 @@
 """FastAPI app. Lane routers are mounted when their packages exist so the app boots before lanes merge."""
 import logging
 import os
+import pathlib
 import uuid
 
 import psycopg
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from api.auth import get_patient_id, issue_token
@@ -77,4 +79,9 @@ def create_app() -> FastAPI:
         return LoginOut(token=issue_token(str(body.patient_id)))
 
     app.state.lanes = _mount_lanes(app)
+    # Pages are served by the same function (Vercel routes every path here). Mounted last so API
+    # routes win; the /api prefix is stripped above before routing.
+    web = pathlib.Path(__file__).resolve().parent.parent / "web"
+    if web.is_dir():
+        app.mount("/", StaticFiles(directory=web, html=True), name="web")
     return app
