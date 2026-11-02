@@ -134,3 +134,23 @@ def test_pages_are_served_and_api_routes_still_win(client):
     assert client.get("/app.js").status_code == 200
     assert client.get("/api/health").json()["status"] == "ok"
     assert client.get("/health").json()["status"] == "ok"
+
+
+def test_demo_patients_lists_only_synthetic_uuids(client):
+    # the pages once sent placeholder ids ("pt-001"), which /auth/login rejects as invalid body.patient_id
+    import os
+    import uuid
+
+    import psycopg
+
+    tag = uuid.uuid4().hex[:8]
+    with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as c:
+        syn = c.execute("insert into patient (name, synthetic) values (%s, true) returning patient_id", (f"Demo {tag}",)).fetchone()[0]
+        real = c.execute("insert into patient (name, synthetic) values (%s, false) returning patient_id", (f"Real {tag}",)).fetchone()[0]
+        try:
+            rows = client.get("/demo/patients").json()
+            ids = {r["patient_id"] for r in rows}
+            assert str(syn) in ids and str(real) not in ids
+            assert client.post("/auth/login", json={"patient_id": str(syn)}).status_code == 200
+        finally:
+            c.execute("delete from patient where patient_id in (%s, %s)", (syn, real))

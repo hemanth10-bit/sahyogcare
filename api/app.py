@@ -73,6 +73,15 @@ def create_app() -> FastAPI:
             db = False
         return {"status": "ok", "db": db}
 
+    @app.get("/demo/patients")
+    def demo_patients():
+        # Login picker for the demo pages. Synthetic rows only: a real patient (synthetic=false) is
+        # never listed, so this cannot leak one. The OTP is stubbed (ADR-08), so remove this route
+        # before any real data goes in.
+        with psycopg.connect(database_url(), connect_timeout=5) as c:
+            rows = c.execute("select patient_id, name from patient where synthetic order by name").fetchall()
+        return [{"patient_id": str(r[0]), "name": r[1]} for r in rows]
+
     @app.post("/auth/login", response_model=LoginOut)
     def login(body: LoginIn):
         # stub OTP (ADR-08): no code is checked; any known-format patient id gets a token

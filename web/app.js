@@ -111,9 +111,19 @@ const Sahyog = (() => {
   function initLogin(onReady) {
     const box = $("login");
     const sel = $("patient");
-    PATIENTS.forEach(([id, name]) => sel.append(el("option", { value: id }, `${name} - ${id}`)));
-    if (state.patient) sel.value = state.patient;
-    const reveal = () => { $("login-state").textContent = "Signed in as " + state.patient; $("app").hidden = false; onReady && onReady(); };
+    const fill = (list) => {
+      clear(sel);
+      list.forEach(([id, name]) => sel.append(el("option", { value: id }, name)));
+      if (state.patient) sel.value = state.patient;
+    };
+    fill(PATIENTS);
+    // Real mode: the API needs the patient's UUID, so list the synthetic patients it knows.
+    if (!mock) {
+      fetch(base + "/demo/patients").then((r) => r.json()).then((rows) => {
+        if (Array.isArray(rows) && rows.length) fill(rows.map((p) => [p.patient_id, p.name]));
+      }).catch(() => { /* keep the placeholders; login will then show the API error */ });
+    }
+    const reveal = () => { $("login-state").textContent = "Signed in as " + (sel.selectedOptions[0]?.textContent || state.patient); $("app").hidden = false; onReady && onReady(); };
     $("login-btn").addEventListener("click", async () => {
       const btn = $("login-btn"); btn.disabled = true;
       try {
