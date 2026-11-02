@@ -28,3 +28,6 @@ Pin exact versions in `pyproject.toml`; `uv.lock` is committed. `uv lock` and `u
 - A graph pauses at `interrupt()` and surfaces the options payload.
 - A **new connection and a newly compiled graph** (stands in for another replica) sees `next == ("ask_patient",)` and completes with `Command(resume=...)`; the booking node runs only after the resume.
 - 2 tests pass with langgraph 1.2.18 + langgraph-checkpoint-postgres 3.2.0. Not yet tested: Supabase's pooler (transaction mode can break prepared statements; check at the hosting smoke test), concurrent resumes of one thread.
+
+## Addendum 2026-11-02: playwright==1.64.1 (dev only)
+Browser tests for the two pages (`web/tests/test_browser_pages.py`). Dev group only, so it is not in `api/requirements.txt` (exported with `--no-dev`) or the Vercel bundle. Needs a one-time `uv run playwright install chromium` (about 100 MB, outside the repo); the tests skip with that instruction if the browser or Postgres is missing. Pulls greenlet and pyee.

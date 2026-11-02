@@ -108,3 +108,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** reformatting the six unformatted `api/` files (noise in a fix); using Lane 1's sync saver in the async router (would fail on async calls)
 - **Agent was wrong about:** called the deploy "working" after `/health` returned db:true, but every `/api` route and the pages 404ed; and the 211 passing tests never exercised the default checkpointer, so triage still 500ed until a live call hit it. Lane 3 had guessed Lane 1's factory name and shape
 - **Evals / tests added:** pages-and-API-routing test, default-checkpointer test (fails on the old code)
+
+### Browser tests for the pages
+- **PR / change:** `web/tests/test_browser_pages.py`, `pyproject.toml` (playwright==1.64.1, dev), ADR-14 addendum
+- **Agent proposed:** Playwright (Python) against the real app on a free port with a seeded throwaway DB and the offline LLM, instead of a Node/jsdom setup
+- **Accepted:** pending human review
+- **Rejected, and why:** Node-based Playwright (second toolchain in a Python repo); mocking the API in the browser (the three production bugs were all page-to-API mismatches a mock hides)
+- **Agent was wrong about:** (1) the first mutation check was invalid: zsh read `$v:web/app.js` as a modifier, `git show` failed and wrote an empty app.js, so every test failed for the wrong reason; (2) left a no-op `expect(...) if False else None` line in the first draft, and the first version of the citation assertion checked only that the answer box was non-empty
+- **Evals / tests added:** 6 browser tests; confirmed to fail on the old pages
