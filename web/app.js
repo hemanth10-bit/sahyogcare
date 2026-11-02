@@ -216,14 +216,16 @@ const Sahyog = (() => {
       if (!f) return st.append(el("p", { class: "notice" }, "Please choose a PDF file first."));
       const fd = new FormData(); fd.append("file", f);
       try {
-        const up = mock ? await mockApi("/w2/documents", {}) : await api("/w2/documents", { method: "POST", body: fd });
+        const up = mock ? await mockApi("/w2/documents", {}) : await api("/w2/documents", { method: "POST", body: fd, headers: { "Idempotency-Key": crypto.randomUUID() } });
         const chip = el("p", { class: "status", role: "status" });
         st.append(chip);
         for (let i = 0; i < 60; i++) {
           const d = await api("/w2/documents/" + up.document_id);
-          const label = { queued: "Queued", reading: "Reading", indexed: "Ready to ask", failed: "Failed, please try again" }[d.status] || d.status;
+          // The API's terminal states are ready / failed / needs_ocr ("indexed" is the mock's word for ready).
+          const label = { queued: "Queued", processing: "Reading", reading: "Reading", ready: "Ready to ask", indexed: "Ready to ask",
+            needs_ocr: "This looks like a scanned PDF, which can't be read on this site", failed: "Failed, please try again" }[d.status] || d.status;
           chip.textContent = f.name + ": " + label;
-          if (d.status === "indexed" || d.status === "failed") break;
+          if (["ready", "indexed", "failed", "needs_ocr"].includes(d.status)) break;
           await wait(1000);
         }
       } catch (e) { showError(st, e); }
