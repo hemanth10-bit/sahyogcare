@@ -148,3 +148,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** a background sweeper (nothing to run it on Vercel Hobby without cron); reprocessing any `processing` job immediately (two workers on one document)
 - **Agent was wrong about:** shipped the duplicate rule and the 10 s limit without asking what happens to a job killed mid-ingest; the combination meant a retry returned the dead job. Found by reading the user's database state after their screenshot, not by a test
 - **Evals / tests added:** 3 tests (2 failed before the fix; the third guards against racing a healthy worker)
+
+### Front desk queue (E2-3)
+- **PR / change:** `services/scheduling/{desk,desk_api,graph,repo}.py`, `api/{auth,app}.py`, `data/migrations/0009_desk_ticket.sql`, `web/front-desk.html`, `web/app.js`, ADR-17, tests
+- **Agent proposed:** role from Supabase `app_metadata`, tickets written by the graph with codes only, overrides limited to cancel and same-specialty move under the existing capacity lock, an audit row per patient shown
+- **Accepted:** pending human review
+- **Rejected, and why:** a staff backdoor in stub mode for local demos (a passwordless staff login would be one env var away from production); free-text reasons or notes on tickets and cancellations (the audit table must not carry anything a person typed); reading the role from `user_metadata` (user-writable)
+- **Agent was wrong about:** (1) the first auth edit sliced the file with indices in the wrong order and silently duplicated a block, found only when a test hit the wrong copy; (2) a header annotation defined inside a function under `from __future__ import annotations` is never resolved by FastAPI, so the idempotency header was ignored until a test sent it; (3) a regex reorder produced a syntax error and broke every test; (4) a browser test read the database before the request it was waiting for had finished
+- **Evals / tests added:** 8 API tests (mutation-checked: reading the role from `user_metadata` fails 7 of 8), 3 graph tests, 6 browser tests

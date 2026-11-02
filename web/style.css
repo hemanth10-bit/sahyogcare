@@ -63,3 +63,9 @@ button:disabled { opacity: .55; cursor: wait; }
 .home-links a.card strong { color: var(--accent); display: block; font-size: 1.15rem; }
 [hidden] { display: none !important; }
 footer { max-width: 40rem; margin: 24px auto; padding: 0 16px; }
+
+/* front desk */
+.ticket-emergency { border-left: 6px solid var(--danger); }
+.ticket-front_desk { border-left: 6px solid var(--accent); }
+.booking .row button { margin-right: 6px; }
+.status-cancelled { opacity: .6; }

@@ -19,6 +19,8 @@ def purge_accounts():
         c.execute(
             f"delete from document where patient_id in ({mine})"
         )  # cascades chunks and ingest jobs
+        c.execute(f"delete from desk_ticket where patient_id in ({mine})")
+        c.execute(f"delete from appointment where patient_id in ({mine})")
         c.execute("delete from patient where auth_user_id is not null")
 
 
@@ -35,6 +37,7 @@ def sb(monkeypatch):
     monkeypatch.setenv("SUPABASE_URL", "https://example.supabase.test")
     monkeypatch.setenv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_test")
     auth_mod._cache.clear()
+    auth_mod._patients.clear()
     users = {}
 
     def fake_fetch(token):
@@ -53,6 +56,7 @@ def sb(monkeypatch):
     monkeypatch.setattr(auth_mod, "_fetch_user", fake_fetch)
     yield users
     auth_mod._cache.clear()
+    auth_mod._patients.clear()
 
 
 @pytest.fixture
@@ -81,7 +85,7 @@ def test_stub_tokens_and_stub_routes_are_dead_in_supabase_mode(sb, web):
 
 def test_first_sign_in_creates_a_real_patient_and_later_ones_reuse_it(sb, web):
     first = web.get("/me", headers=bearer("asha")).json()
-    assert first == {"name": "Asha"}
+    assert first == {"name": "Asha", "role": "patient"}
     with psycopg.connect(os.environ["DATABASE_URL"]) as c:
         rows = c.execute(
             "select patient_id, synthetic, name from patient where auth_user_id = %s",

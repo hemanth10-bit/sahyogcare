@@ -73,6 +73,20 @@ class Repo(Protocol):
     def create_emergency_ticket(
         self, *, session_id: str, rule_ids: tuple[str, ...], trace_id: str
     ) -> str: ...
+    def create_desk_ticket(
+        self,
+        *,
+        kind: str,
+        patient_id: str,
+        reason: str,
+        session_id: str,
+        trace_id: str,
+    ) -> None: ...
+
+
+def _session_key(session_id: str) -> str:
+    # hash, not the raw id, for the same reason as _ticket_record
+    return hashlib.sha256(session_id.encode()).hexdigest()[:16]
 
 
 def _ticket_record(session_id: str) -> str:
@@ -223,6 +237,22 @@ class PgRepo:
                 ).fetchone()
             return f"{record}#{row[0]}"
 
+    def create_desk_ticket(
+        self,
+        *,
+        kind: str,
+        patient_id: str,
+        reason: str,
+        session_id: str,
+        trace_id: str,
+    ) -> None:
+        with _conn() as c, c.transaction():
+            c.execute(
+                "insert into desk_ticket (kind, patient_id, reason, session_key, trace_id)"
+                " values (%s, %s, %s, %s, %s) on conflict (kind, session_key) do nothing",
+                (kind, patient_id, reason, _session_key(session_id), trace_id),
+            )
+
     def create_synthetic_patient(self, name: str = "Eval Patient") -> str:
         with _conn() as c, c.transaction():
             return str(
@@ -251,6 +281,7 @@ class MemRepo:
     slots: dict[str, dict] = field(default_factory=dict)
     appts: dict[str, dict] = field(default_factory=dict)
     audit: list[dict] = field(default_factory=list)
+    tickets: list[dict] = field(default_factory=list)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def __post_init__(self) -> None:
@@ -377,6 +408,20 @@ class MemRepo:
                     }
                 )
         return record
+
+    def create_desk_ticket(self, *, kind, patient_id, reason, session_id, trace_id):
+        key = _session_key(session_id)
+        with self._lock:
+            if not any(t["kind"] == kind and t["session_key"] == key for t in self.tickets):
+                self.tickets.append(
+                    {
+                        "kind": kind,
+                        "patient_id": patient_id,
+                        "reason": reason,
+                        "session_key": key,
+                        "trace_id": trace_id,
+                    }
+                )
 
     def create_synthetic_patient(self, name: str = "Eval Patient") -> str:
         return str(uuid.uuid4())

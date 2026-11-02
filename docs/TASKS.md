@@ -134,3 +134,5 @@ Deploy a thin slice early, then redeploy each phase, so hosting surprises show u
 
 ## Definition of done (per epic)
 Acceptance criteria from PRD §5 pass as tests · eval cases added · trace visible · audit rows written · RULES S1–S10 untouched or ADR'd · TASKS and MEMORY updated.
+
+- [x] E2-3 front desk queue and overrides (Lane 3/1): `/desk` API, `desk_ticket` (0009), `web/front-desk.html`, staff role from `app_metadata`, audit per patient viewed. See ADR-17. Not built: patient notice on override, tickets assigned or annotated, audit viewer.

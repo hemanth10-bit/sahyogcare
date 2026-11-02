@@ -55,3 +55,11 @@ Deployed sites authenticate with Supabase Auth. On Vercel `AUTH_MODE` defaults t
 3. Email confirmation is on. The built-in mailer allows only a few emails an hour; to test faster, turn off "Confirm email" under Authentication > Providers > Email (demo only), or add custom SMTP.
 4. `AUTH_SIGNING_KEY` is no longer used when deployed (stub only).
 5. Migration `0008_patient_auth_user.sql` adds `patient.auth_user_id`. New accounts become `synthetic = false` patients on first sign-in.
+
+## Front desk staff (ADR-17)
+Staff accounts are ordinary Supabase users with `app_metadata.role = 'front_desk'`. Use a **separate email** from any patient account (a staff account is refused on the patient pages and has no patient record).
+1. Have the person sign up on the site (any page), and confirm their email. Do not use "patient" accounts for staff: if a sign-in already created a patient row, use a new email.
+2. Supabase dashboard > SQL editor, run (replace the email):
+   `update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"front_desk"}'::jsonb where email = 'staff@example.com';`
+3. They open `/front-desk.html` and sign in again (or wait up to a minute for the cached check). Never set the role through `raw_user_meta_data`; the API ignores it on purpose.
+4. To remove access: set the role to null the same way. Migration `0009_desk_ticket.sql` adds the `desk_ticket` table.

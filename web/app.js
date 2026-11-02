@@ -203,8 +203,15 @@ const Sahyog = (() => {
         try { await gotrue("/logout", {}, state.token); } catch { /* the local session is cleared either way */ }
         clearSession(); location.reload();
       });
-      clear(box).append(el("h2", { id: "lh" }, "Signed in"), el("p", { id: "login-state", role: "status" }, "Signed in as " + (state.name || "you")), out);
-      box.hidden = false; $("app").hidden = false; onReady && onReady();
+      // Staff and patients use different pages; an account never gets the other side's screen.
+      const onDesk = document.body.dataset.page === "desk";
+      const staff = me.role === "front_desk";
+      const wrong = onDesk && !staff ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This account is not front desk staff.")
+        : !onDesk && staff ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This is a staff account. ", el("a", { href: "front-desk.html" }, "Open the front desk page.")) : null;
+      clear(box).append(el("h2", { id: "lh" }, "Signed in"), el("p", { id: "login-state", role: "status" }, "Signed in as " + (state.name || "you")), wrong, out);
+      box.hidden = false;
+      if (wrong) return;
+      $("app").hidden = false; onReady && onReady();
     }
     toggle.addEventListener("click", () => { clear(msg); setMode(mode === "login" ? "signup" : "login"); });
     form.addEventListener("submit", async (ev) => {
@@ -238,6 +245,9 @@ const Sahyog = (() => {
 
   function initLogin(onReady) {
     const box = $("login");
+    const needAccounts = () => clear(box).append(el("h2", {}, "Staff sign-in"),
+      el("p", { class: "notice", role: "alert" }, "The front desk needs real sign-in. Run the API with AUTH_MODE=supabase."));
+    if (document.body.dataset.page === "desk" && mock) { needAccounts(); return box; }
     if (mock) return initStubLogin(box, onReady);
     box.hidden = true; // decide which form to show before showing any
     loadConfig().then(() => {
@@ -245,6 +255,7 @@ const Sahyog = (() => {
         clear(box).append(el("h2", {}, "Sign-in is not available yet"), el("p", { class: "notice", role: "alert" }, "This site has not been connected to its sign-in service. Please try again later."));
         box.hidden = false;
       } else if (cfg.auth_mode === "supabase") initAccountLogin(box, onReady);
+      else if (document.body.dataset.page === "desk") { box.hidden = false; needAccounts(); }
       else { box.hidden = false; initStubLogin(box, onReady); }
     });
     return box;
@@ -364,11 +375,79 @@ const Sahyog = (() => {
     });
   }
 
+  // ---- Front desk (PRD E2-3): escalations and bookings, with cancel / move / resolve ----
+  function initDesk() {
+    const tix = $("tickets"), bks = $("bookings"), err = $("error"), upd = $("updated");
+    const act = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}), headers: { "Idempotency-Key": crypto.randomUUID() } });
+    const who = (p) => p.name + (p.phone ? " - " + p.phone : "");
+    const KIND = { emergency: "Emergency: call this patient now", front_desk: "The assistant could not choose a doctor" };
+    let timer = null;
+    async function change(fn) {
+      clear(err);
+      try { await fn(); await load(); } catch (e) { showError(err, e); }
+    }
+    function ticketCard(t) {
+      const done = el("button", { type: "button", class: "secondary" }, "Mark handled");
+      done.addEventListener("click", () => change(() => act(`/desk/tickets/${t.ticket_id}/resolve`)));
+      return el("section", { class: "card ticket ticket-" + t.kind },
+        el("strong", {}, KIND[t.kind] || t.kind), el("p", {}, who(t.patient)),
+        el("p", { class: "muted" }, `Reason: ${t.reason} - raised ${when(t.created_at)}`), el("div", { class: "row" }, done));
+    }
+    function bookingCard(b) {
+      const card = el("section", { class: "card booking status-" + b.status },
+        el("strong", {}, `${when(b.starts_at)} - ${b.doctor} (${b.specialty})`), el("span", {}, b.clinic),
+        el("p", {}, who(b.patient) + " - " + b.status));
+      if (b.status !== "booked") return card;
+      const area = el("div", { class: "row" });
+      const cancel = el("button", { type: "button", class: "secondary" }, "Cancel booking");
+      const move = el("button", { type: "button", class: "secondary" }, "Move to another time");
+      cancel.addEventListener("click", () => {
+        const yes = el("button", { type: "button" }, "Yes, cancel it"), no = el("button", { type: "button", class: "secondary" }, "Keep it");
+        yes.addEventListener("click", () => change(() => act(`/desk/appointments/${b.appt_id}/cancel`)));
+        no.addEventListener("click", () => clear(area).append(cancel, move));
+        clear(area).append(el("span", {}, "Cancel this booking? "), yes, no);
+      });
+      move.addEventListener("click", async () => {
+        clear(err);
+        try {
+          const { slots } = await api(`/desk/appointments/${b.appt_id}/alternatives`);
+          clear(area);
+          if (!slots.length) area.append(el("span", { class: "muted" }, "No other free times for this specialty."));
+          slots.forEach((s) => {
+            const pick = el("button", { type: "button", class: "secondary" }, `${s.doctor}, ${when(s.starts_at)}`);
+            pick.addEventListener("click", () => change(() => act(`/desk/appointments/${b.appt_id}/reassign`, { slot_id: s.slot_id })));
+            area.append(pick);
+          });
+        } catch (e) { showError(err, e); }
+      });
+      area.append(cancel, move);
+      card.append(area);
+      return card;
+    }
+    function render(q) {
+      clear(tix).append(el("h2", {}, `Needs a person (${q.tickets.length})`));
+      if (!q.tickets.length) tix.append(el("p", { class: "muted" }, "Nothing waiting."));
+      q.tickets.forEach((t) => tix.append(ticketCard(t)));
+      clear(bks).append(el("h2", {}, `Bookings (${q.bookings.length})`));
+      if (!q.bookings.length) bks.append(el("p", { class: "muted" }, "No bookings yet."));
+      q.bookings.forEach((b) => bks.append(bookingCard(b)));
+    }
+    async function load() {
+      try { render(await api("/desk/queue")); clear(err); upd.textContent = "Updated " + new Date().toLocaleTimeString(); }
+      catch (e) { showError(err, e); }
+    }
+    $("refresh").addEventListener("click", load);
+    // live queue: poll while the tab is visible
+    const start = () => { load(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 10000); };
+    return { start };
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     chrome();
     const page = document.body.dataset.page;
     if (page === "find") { initLogin(); initFindDoctor(); }
     if (page === "records") { initLogin(); initRecords(); }
+    if (page === "desk") initLogin(initDesk().start);
   });
   return { api, mock };
 })();

@@ -16,6 +16,7 @@ import json
 import os
 import time
 import uuid
+from dataclasses import dataclass
 
 import httpx
 import psycopg
@@ -84,7 +85,7 @@ def get_patient_id(authorization: str | None = Header(default=None)) -> str:
 
 _http = httpx.Client(timeout=5)
 _CACHE_S = 60  # a verified token is trusted this long; a revoked session stops working within a minute
-_cache: dict[str, tuple[float, str]] = {}  # sha256(token) -> (expires_at, patient_id)
+_cache: dict[str, tuple[float, dict]] = {}  # sha256(token) -> (expires_at, supabase user)
 
 
 def auth_mode() -> str:
@@ -145,13 +146,79 @@ def _patient_for(user: dict) -> str:
     return str(row[0])
 
 
-def verify_supabase_token(token: str) -> str:
+STAFF_ROLES = {"front_desk"}
+_patients: dict[str, str] = {}  # supabase user id -> patient id (the link never changes once made)
+
+
+def verified_user(token: str) -> dict:
+    """The Supabase user for a bearer token, verified with Supabase and cached for _CACHE_S seconds."""
     key = hashlib.sha256(token.encode()).hexdigest()
     hit = _cache.get(key)
     if hit and hit[0] > time.time():
         return hit[1]
-    patient_id = _patient_for(_fetch_user(token))
+    user = _fetch_user(token)
     if len(_cache) > 1000:
         _cache.clear()
-    _cache[key] = (time.time() + _CACHE_S, patient_id)
-    return patient_id
+    _cache[key] = (time.time() + _CACHE_S, user)
+    return user
+
+
+def role_of(user: dict) -> str:
+    """`app_metadata` is writable only with the service key or in the Supabase dashboard. Never read the
+    role from `user_metadata`: any signed-in user can set that themselves."""
+    role = (user.get("app_metadata") or {}).get("role")
+    return role if role in STAFF_ROLES else "patient"
+
+
+def display_name(user: dict) -> str:
+    return str((user.get("user_metadata") or {}).get("full_name") or "").strip()[:120]
+
+
+def verify_supabase_token(token: str) -> str:
+    """Patient id for a signed-in patient. Staff accounts are not patients and get 403 here."""
+    user = verified_user(token)
+    if role_of(user) != "patient":
+        raise ApiError(403, "forbidden", "This is a staff account. Use the front desk page.")
+    uid = str(user["id"])
+    if uid not in _patients:
+        if len(_patients) > 1000:
+            _patients.clear()
+        _patients[uid] = _patient_for(user)
+    return _patients[uid]
+
+
+@dataclass(frozen=True)
+class Staff:
+    user_id: str
+    role: str
+
+
+def _bearer(authorization: str | None) -> str:
+    scheme, _, token = (authorization or "").partition(" ")
+    if scheme.lower() != "bearer" or not token:
+        raise ApiError(401, "unauthorized", "missing bearer token")
+    return token
+
+
+def get_staff(authorization: str | None = Header(default=None)) -> Staff:
+    """Auth dependency for /desk. Staff exist only in supabase mode; the stub has no roles."""
+    token = _bearer(authorization)
+    if auth_mode() != "supabase":
+        raise ApiError(403, "forbidden", "Front desk sign-in needs Supabase auth.")
+    user = verified_user(token)
+    role = role_of(user)
+    if role not in STAFF_ROLES:
+        raise ApiError(403, "forbidden", "This account is not front desk staff.")
+    return Staff(user_id=str(user["id"]), role=role)
+
+
+def get_identity(authorization: str | None = Header(default=None)) -> dict:
+    """Who am I, without creating anything for staff: {patient_id, role, name}. Used by /me."""
+    token = _bearer(authorization)
+    if auth_mode() != "supabase":
+        return {"patient_id": verify_token(token), "role": "patient", "name": None}
+    user = verified_user(token)
+    role = role_of(user)
+    if role != "patient":
+        return {"patient_id": None, "role": role, "name": display_name(user) or None}
+    return {"patient_id": verify_supabase_token(token), "role": "patient", "name": None}

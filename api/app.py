@@ -4,6 +4,7 @@ import logging
 import os
 import pathlib
 import uuid
+from typing import Annotated
 
 import psycopg
 from fastapi import Depends, FastAPI, Request
@@ -11,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from api.auth import auth_mode, get_patient_id, issue_token
+from api.auth import auth_mode, get_identity, get_patient_id, get_staff, issue_token
 from api.errors import ApiError, install_handlers
 from services.agent.db import database_url
 
@@ -42,6 +43,13 @@ def _mount_lanes(app: FastAPI) -> list[str]:
         mounted.append("w2")
     except ImportError:
         log.info("W2 router not present; skipped")
+    try:
+        from services.scheduling.desk_api import build_desk_router
+
+        app.include_router(build_desk_router(get_staff), prefix="/desk")
+        mounted.append("desk")
+    except ImportError:
+        log.info("front desk router not present; skipped")
     return mounted
 
 
@@ -104,12 +112,12 @@ def create_app() -> FastAPI:
         }
 
     @app.get("/me")
-    def me(patient_id: str = Depends(get_patient_id)):
+    def me(who: Annotated[dict, Depends(get_identity)]):
+        if who["role"] != "patient":  # staff: no patient row, name from sign-up
+            return {"name": who["name"], "role": who["role"]}
         with psycopg.connect(database_url(), connect_timeout=5) as c:
-            row = c.execute(
-                "select name from patient where patient_id = %s", (patient_id,)
-            ).fetchone()
-        return {"name": row[0] if row else None}
+            row = c.execute("select name from patient where patient_id = %s", (who["patient_id"],)).fetchone()
+        return {"name": row[0] if row else None, "role": "patient"}
 
     @app.get("/demo/patients")
     def demo_patients():

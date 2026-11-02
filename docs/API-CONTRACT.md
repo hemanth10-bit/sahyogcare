@@ -44,3 +44,14 @@ Scope is applied in SQL via `patient_scoped_conn` (S3). Citations must be inside
 - `services.records.api.build_router(get_patient_id) -> APIRouter` mounted at `/w2`.
 - DB: `from services.agent.db import patient_scoped_conn, conn`. LLM: `get_llm_client()`. Embeddings: `get_embedder()`.
 - Idempotency helper: `from api.idempotency import idempotent` (see module docstring).
+
+
+## Front desk (staff only, ADR-17)
+All routes need a Supabase token whose `app_metadata.role` is `front_desk`: 401 without a token, 403 otherwise (also 403 in stub mode). Writes need an `Idempotency-Key` header (400 `idempotency_key_required` without it).
+
+- `GET /desk/queue -> {"tickets": [{ticket_id, kind: "emergency"|"front_desk", reason, created_at, patient: {patient_id, name, phone}}], "bookings": [{appt_id, status, created_at, starts_at, doctor, specialty, clinic, patient: {...}}]}`. Open tickets only, emergencies first; bookings from 1 day ago onward. No symptoms, no record content.
+- `POST /desk/tickets/{id}/resolve -> {"status": "resolved"}` (404 unknown id; repeating is a no-op).
+- `POST /desk/appointments/{id}/cancel -> {"status": "cancelled"}` (409 unless booked; repeating is a no-op).
+- `GET /desk/appointments/{id}/alternatives -> {"slots": [{slot_id, doctor, clinic, starts_at}]}` up to 10 free future slots, same specialty.
+- `POST /desk/appointments/{id}/reassign {"slot_id": uuid} -> {"status": "moved"}` (409: different specialty, past, full, or the patient already holds it).
+`GET /me` now returns `{"name", "role": "patient"|"front_desk"}`; patient routes answer 403 to a staff token.

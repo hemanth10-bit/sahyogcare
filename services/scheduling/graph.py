@@ -8,6 +8,7 @@ or booking node can run before the rules. Patient identity comes from the run co
 
 from __future__ import annotations
 
+import logging
 import operator
 from typing import Annotated, Any, TypedDict
 
@@ -20,6 +21,8 @@ from .redflags import check_red_flags, er_handoff_message
 from .repo import IdempotencyConflict, Repo, SlotUnavailable
 from .specialty import CONFIDENCE_FLOOR, LLM, match_specialty
 from .wording import DISCLAIMER, sanitize
+
+log = logging.getLogger("sahyog.w1.graph")
 
 N_OPTIONS = 3
 DEFAULT_QUESTION = (
@@ -102,12 +105,29 @@ def build_graph(
             "crisis": res.crisis or bool(state.get("crisis")),
         }
 
-    def er_handoff(state: W1State) -> dict:
+    def desk_ticket(state: W1State, config: RunnableConfig, kind: str, reason: str) -> None:
+        """Queue a person at the front desk. Never raises: the patient's reply must not depend on it."""
+        patient_id = (config.get("configurable") or {}).get("patient_id")
+        if not patient_id:
+            return
+        try:
+            repo.create_desk_ticket(
+                kind=kind,
+                patient_id=str(patient_id),
+                reason=reason,
+                session_id=state["session_id"],
+                trace_id=state["trace_id"],
+            )
+        except Exception:  # noqa: BLE001  # log the type and trace only (no identified data)
+            log.error("desk ticket failed kind=%s trace=%s", kind, state["trace_id"], exc_info=False)
+
+    def er_handoff(state: W1State, config: RunnableConfig) -> dict:
         ticket = repo.create_emergency_ticket(
             session_id=state["session_id"],
             rule_ids=tuple(state.get("rule_ids", [])),
             trace_id=state["trace_id"],
         )
+        desk_ticket(state, config, "emergency", ",".join(state.get("rule_ids", [])) or "red_flag")
         return {
             "steps": ["er_handoff"],
             "ticket_id": ticket,
@@ -157,7 +177,8 @@ def build_graph(
             "message": state.get("question") or DEFAULT_QUESTION,
         }
 
-    def front_desk(state: W1State) -> dict:
+    def front_desk(state: W1State, config: RunnableConfig) -> dict:
+        desk_ticket(state, config, "front_desk", "low_confidence")
         return {
             "steps": ["front_desk"],
             "status": "front_desk",

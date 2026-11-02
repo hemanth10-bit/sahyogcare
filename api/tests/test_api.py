@@ -66,6 +66,7 @@ def _lane(monkeypatch, module: str, marker: str):
 def test_lane_routers_mounted_and_require_bearer(monkeypatch, patient_id):
     _lane(monkeypatch, "services.scheduling.api", "w1")
     _lane(monkeypatch, "services.records.api", "w2")
+    monkeypatch.setitem(sys.modules, "services.scheduling.desk_api", None)  # this test is about w1 and w2
     c = TestClient(create_app())
     assert c.app.state.lanes == ["w1", "w2"]
     assert c.get("/w1/whoami").status_code == 401
@@ -79,6 +80,7 @@ def test_boots_without_lanes(monkeypatch):
     # a None entry makes the import raise ImportError, as when the lane has not merged
     monkeypatch.setitem(sys.modules, "services.scheduling.api", None)
     monkeypatch.setitem(sys.modules, "services.records.api", None)
+    monkeypatch.setitem(sys.modules, "services.scheduling.desk_api", None)
     assert create_app().state.lanes == []
 
 
@@ -154,3 +156,9 @@ def test_demo_patients_lists_only_synthetic_uuids(client):
             assert client.post("/auth/login", json={"patient_id": str(syn)}).status_code == 200
         finally:
             c.execute("delete from patient where patient_id in (%s, %s)", (syn, real))
+
+
+def test_front_desk_router_is_mounted_and_needs_staff():
+    c = TestClient(create_app())
+    assert "desk" in c.app.state.lanes
+    assert c.get("/desk/queue").status_code == 401

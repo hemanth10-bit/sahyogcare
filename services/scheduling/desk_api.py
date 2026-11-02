@@ -1,0 +1,109 @@
+"""HTTP routes for the front desk (/desk). Every route needs a staff token; writes need an Idempotency-Key."""
+
+import uuid
+from collections.abc import Callable
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Depends, Header, Request
+from pydantic import BaseModel
+
+from . import desk
+from .repo import _conn
+
+
+class ReassignIn(BaseModel):
+    slot_id: str
+
+
+# module level: FastAPI resolves string annotations against module globals, not a function's locals
+Key = Annotated[str | None, Header(alias="Idempotency-Key", max_length=128)]
+
+
+def build_desk_router(get_staff: Callable[..., Any]) -> APIRouter:
+    router = APIRouter()
+
+    def api_error(status: int, code: str, message: str):
+        from api.errors import (
+            ApiError,
+        )  # imported here: this package must import without the API layer
+
+        return ApiError(status, code, message)
+
+    def uid(value: str) -> str:
+        try:
+            return str(uuid.UUID(value))
+        except ValueError:
+            raise api_error(404, "not_found", "Not found.") from None
+
+    def run(request: Request, fn, *, key: str | None = None, write: bool = False):
+        if write and not key:
+            raise api_error(
+                400, "idempotency_key_required", "Send an Idempotency-Key header."
+            )
+        trace_id = getattr(request.state, "trace_id", "")
+        try:
+            with _conn() as c:
+                return fn(c, trace_id)
+        except desk.DeskError as e:
+            raise api_error(e.status, e.code, e.message) from None
+
+    @router.get("/queue")
+    def get_queue(request: Request, staff: Annotated[Any, Depends(get_staff)]):
+        return run(request, lambda c, t: desk.queue(c, staff.user_id, t))
+
+    @router.post("/tickets/{ticket_id}/resolve")
+    def resolve(
+        ticket_id: str,
+        request: Request,
+        staff: Annotated[Any, Depends(get_staff)],
+        idempotency_key: Key = None,
+    ):
+        tid = uid(ticket_id)
+
+        def go(c, t):
+            desk.resolve_ticket(c, tid, staff.user_id, t)
+            return {"status": "resolved"}
+
+        return run(request, go, key=idempotency_key, write=True)
+
+    @router.post("/appointments/{appt_id}/cancel")
+    def cancel(
+        appt_id: str,
+        request: Request,
+        staff: Annotated[Any, Depends(get_staff)],
+        idempotency_key: Key = None,
+    ):
+        aid = uid(appt_id)
+        return run(
+            request,
+            lambda c, t: {"status": desk.cancel(c, aid, staff.user_id, t)},
+            key=idempotency_key,
+            write=True,
+        )
+
+    @router.get("/appointments/{appt_id}/alternatives")
+    def alternatives(
+        appt_id: str, request: Request, staff: Annotated[Any, Depends(get_staff)]
+    ):
+        aid = uid(appt_id)
+        return run(
+            request, lambda c, t: {"slots": desk.alternatives(c, aid, staff.user_id, t)}
+        )
+
+    @router.post("/appointments/{appt_id}/reassign")
+    def reassign(
+        appt_id: str,
+        body: ReassignIn,
+        request: Request,
+        staff: Annotated[Any, Depends(get_staff)],
+        idempotency_key: Key = None,
+    ):
+        aid, sid = uid(appt_id), uid(body.slot_id)
+
+        def go(c, t):
+            desk.reassign(c, aid, sid, staff.user_id, t)
+            return {"status": "moved"}
+
+        return run(request, go, key=idempotency_key, write=True)
+
+    return router

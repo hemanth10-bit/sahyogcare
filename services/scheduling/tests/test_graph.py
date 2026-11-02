@@ -219,3 +219,33 @@ def test_er_message_and_shortlist_pass_the_guard_unchanged():
     assert not out["guard_violations"] and "112" in out["message"]
     out, _ = run(g, "my skin has an itchy rash")
     assert not out["guard_violations"] and "cannot diagnose" in out["message"]
+
+
+def test_red_flag_queues_one_emergency_ticket_with_the_patient_and_no_typed_text():
+    g, _, repo = make()
+    typed = "crushing chest pain, my secret detail zebra-quartz-77"
+    run(g, typed, thread="e1")
+    run(g, "it is getting worse", thread="e1")  # same session keeps flagging: still one ticket
+    [t] = repo.tickets
+    assert t["kind"] == "emergency" and t["patient_id"] == PATIENT
+    assert "zebra" not in repr(t) and "secret" not in repr(t)  # codes only, never what the patient typed
+
+
+def test_front_desk_handoff_queues_a_ticket():
+    g, _, repo = make()
+    run(g, "I don't feel well", thread="f1")
+    run(g, "just tired and unwell", thread="f1")
+    assert [(t["kind"], t["reason"], t["patient_id"]) for t in repo.tickets] == [
+        ("front_desk", "low_confidence", PATIENT)
+    ]
+
+
+def test_a_failing_desk_queue_never_blocks_the_emergency_reply():
+    g, _, repo = make()
+
+    def boom(**kw):
+        raise RuntimeError("database down")
+
+    repo.create_desk_ticket = boom
+    out, _ = run(g, "crushing chest pain", thread="x1")
+    assert out["status"] == "red_flag" and "112" in out["message"]
