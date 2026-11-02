@@ -1,6 +1,11 @@
 # Deploy notes (ADR-15: Vercel + Supabase)
 
-Nothing here has been run by an agent. No cloud resources exist yet. Everything below is manual.
+## Status (2026-11-02)
+- Supabase project `sahyog-care-companion` (ref `qegbxamivrzwvijqlzyw`, ap-south-1 Mumbai) exists. Migrations 0001 to 0003 are applied and recorded in `schema_migration`, so `data/migrate.py` will not re-run them. Seed data is **not** loaded yet (needs the connection string in `.env`).
+- 0003 revokes the default `anon`/`authenticated` grants and enables RLS on every table (Supabase otherwise exposes `public` tables over its REST API). Advisor leaves one warning: `vector` is installed in `public`; moving it would break the `::vector` casts, so it stays.
+- Vercel: not linked or deployed yet.
+
+Everything below is manual unless stated above.
 
 ## Local baseline (always works)
 1. `cp .env.example .env`
