@@ -182,6 +182,16 @@
   .booking { @apply grid gap-1; }
   .booking .row { @apply mt-3; }
   .status-cancelled { @apply opacity-60; }
+  .ticket.clickable, .booking.clickable { @apply cursor-pointer transition-colors hover:border-primary/50; }
+  button.patient-link { @apply min-h-0 border-0 bg-transparent p-0 text-left font-semibold text-foreground underline decoration-primary/40 underline-offset-4 shadow-none hover:bg-transparent hover:text-primary active:scale-100; }
+
+  /* patient details dialog */
+  dialog { @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border bg-card p-6 text-card-foreground shadow-lg; }
+  dialog[open] { animation: var(--rise); }
+  dialog::backdrop { @apply bg-black/50; }
+  dl.details dt { @apply mt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground; }
+  dl.details dd { @apply mt-1; white-space: pre-line; }
+  dl.details + .hint { @apply mt-5; }
   /* the queue re-renders every 10 s: entrance animation there would flicker */
   #tickets .card, #bookings .card { animation: none; }
 

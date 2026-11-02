@@ -51,6 +51,13 @@ def build_desk_router(get_staff: Callable[..., Any]) -> APIRouter:
     def get_queue(request: Request, staff: Annotated[Any, Depends(get_staff)]):
         return run(request, lambda c, t: desk.queue(c, staff.user_id, t))
 
+    @router.get("/patients/{patient_id}")
+    def patient(
+        patient_id: str, request: Request, staff: Annotated[Any, Depends(get_staff)]
+    ):
+        pid = uid(patient_id)
+        return run(request, lambda c, t: desk.patient_details(c, pid, staff.user_id, t))
+
     @router.post("/tickets/{ticket_id}/resolve")
     def resolve(
         ticket_id: str,

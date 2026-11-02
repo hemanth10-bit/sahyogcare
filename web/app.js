@@ -433,7 +433,43 @@ const Sahyog = (() => {
     const tix = $("tickets"), bks = $("bookings"), err = $("error"), upd = $("updated");
     const act = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}), headers: { "Idempotency-Key": crypto.randomUUID() } });
     const call = (phone) => (phone ? el("a", { href: "tel:" + phone }, phone) : el("span", { class: "muted" }, "No phone number on file"));
-    const person = (p) => el("p", {}, p.name, " - ", call(p.phone));
+    // ---- patient details: only what the patient entered, fetched on demand and logged server-side ----
+    const dlg = $("patient-dialog"), dlgBody = $("pd-body"), dlgTitle = $("pd-title");
+    let opener = null;
+    dlg.addEventListener("close", () => opener && opener.focus());
+    const day = (iso) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+    const missing = (text) => el("span", { class: "muted" }, text);
+    const field = (label, ...kids) => [el("dt", {}, label), el("dd", {}, ...kids.flat())];
+    async function openPatient(p, from) {
+      opener = from; dlgTitle.textContent = p.name;
+      clear(dlgBody).append(el("p", { class: "muted", role: "status" }, "Loading..."));
+      dlg.showModal();
+      try {
+        const d = await api(`/desk/patients/${p.patient_id}`);
+        const copy = el("button", { type: "button", class: "secondary" }, "Copy address");
+        copy.addEventListener("click", () => navigator.clipboard.writeText(d.address)
+          .then(() => { copy.textContent = "Copied"; }).catch(() => { copy.textContent = "Could not copy"; }));
+        clear(dlgBody).append(
+          el("dl", { class: "details" },
+            ...field("Mobile number", call(d.phone)),
+            ...field("Address", d.address ? d.address : missing("Not provided: ask the caller where they are")),
+            ...(d.address ? [el("dt", {}), el("dd", { class: "row" }, copy)] : []),
+            ...field("Date of birth", d.dob ? `${day(d.dob)} (age ${d.age})` : missing("Not provided")),
+            ...field("Emergency contact", d.emergency_contact ? [d.emergency_contact.name, " - ", call(d.emergency_contact.phone)] : missing("Not provided"))),
+          el("p", { class: "hint" }, "Only what the patient entered. Nothing from their reports or from what they told the assistant is shown here. Opening this is logged."));
+      } catch (e) { clear(dlgBody); showError(dlgBody, e); }
+    }
+    const person = (p, suffix = "") => {
+      const name = el("button", { type: "button", class: "patient-link", "aria-haspopup": "dialog" }, p.name);
+      name.addEventListener("click", () => openPatient(p, name));
+      return el("p", {}, name, " - ", call(p.phone), suffix);
+    };
+    // the whole card opens the details too, except where a button or link inside it was the target
+    const clickable = (card, p) => {
+      card.classList.add("clickable");
+      card.addEventListener("click", (ev) => { if (!ev.target.closest("a, button")) openPatient(p, card.querySelector(".patient-link")); });
+      return card;
+    };
     const KIND = { emergency: "Emergency: call this patient now", front_desk: "The assistant could not choose a doctor" };
     let timer = null;
     async function change(fn) {
@@ -443,17 +479,17 @@ const Sahyog = (() => {
     function ticketCard(t) {
       const done = el("button", { type: "button", class: "secondary" }, "Mark handled");
       done.addEventListener("click", () => change(() => act(`/desk/tickets/${t.ticket_id}/resolve`)));
-      return el("section", { class: "card ticket ticket-" + t.kind },
+      return clickable(el("section", { class: "card ticket ticket-" + t.kind },
         el("strong", {}, KIND[t.kind] || t.kind), person(t.patient),
         t.kind === "emergency" ? (t.emergency_contact
           ? el("p", {}, "Emergency contact: ", t.emergency_contact.name, " - ", call(t.emergency_contact.phone))
           : el("p", { class: "muted" }, "No emergency contact on file")) : null,
-        el("p", { class: "muted" }, `Reason: ${t.reason} - raised ${when(t.created_at)}`), el("div", { class: "row" }, done));
+        el("p", { class: "muted" }, `Reason: ${t.reason} - raised ${when(t.created_at)}`), el("div", { class: "row" }, done)), t.patient);
     }
     function bookingCard(b) {
-      const card = el("section", { class: "card booking status-" + b.status },
+      const card = clickable(el("section", { class: "card booking status-" + b.status },
         el("strong", {}, `${when(b.starts_at)} - ${b.doctor} (${b.specialty})`), el("span", {}, b.clinic),
-        el("p", {}, b.patient.name, " - ", call(b.patient.phone), " - " + b.status));
+        person(b.patient, " - " + b.status)), b.patient);
       if (b.status !== "booked") return card;
       const area = el("div", { class: "row" });
       const cancel = el("button", { type: "button", class: "secondary" }, "Cancel booking");

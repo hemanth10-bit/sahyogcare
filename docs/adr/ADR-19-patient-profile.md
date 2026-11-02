@@ -16,3 +16,13 @@ Status: accepted (draft by agent; pending human review) · Date: 2026-11-02 · R
 
 ## Tests
 `api/tests/test_profile.py` (16 phone cases; sign-up seed and bad seed; save and read back; clearing; 7 refusals; no echo of typed text; idempotency header; one patient never sees another's; staff get 403; desk phone and emergency-contact rules; address and date of birth never reach the desk; mutation-checked), `web/tests/test_browser_profile.py` (sign-up checks and stores the number, profile saves and persists, partial and bad input explained, nudge until complete, nav link, another account sees nothing, desk cards, and a full path from sign-up to an emergency visible to the desk).
+
+## Addendum (same day, user request): on-demand patient details for the desk
+The user asked for the desk's patient cards to be clickable and to give all the information the patient filled in, so help can be sent to the location in an emergency. **This supersedes the line above that the desk never receives address or date of birth.**
+- `GET /desk/patients/{id}` returns name, phone, date of birth (and age), address and emergency contact. Nothing else: the query reads the `patient` row only, so no report, symptom or conversation text can appear (tested with planted report text; mutation-checked).
+- **On demand, not in the list:** the queue list still carries no address or date of birth.
+- **Only people in the queue** (open escalation, or a booking in the queue window); a resolved ticket closes access. Anyone else is 404, so staff cannot browse arbitrary patients.
+- **Audited:** each open writes `desk_view_patient_details` under the staff member.
+- **Patient-facing wording changed** on the profile page: it now says the front desk can see these details if they need urgent help.
+- **No external link:** an "Open in maps" link was removed, because sending an address to a map service would break the PRD criterion that identified data never reaches an external API. The dialog has "Copy address" so staff can paste it into their own dispatch or map tool. Adding the link back is a one-line change if the trade-off is accepted.
+- Still true: a stolen staff token exposes more than before (addresses of people in the queue); MFA and short staff sessions matter more now.

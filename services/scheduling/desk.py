@@ -1,9 +1,10 @@
 """Front desk queue and overrides (PRD E2-3). SQL and rules only; the HTTP layer is desk_api.py.
 
-The desk sees demographics (name, phone), who is booked with whom and when, and why a patient was
-escalated (codes only). It never sees what a patient typed or any record content. Every read of a
-patient and every change is written to audit_event under the staff member's id, so "who saw this
-record" has an answer.
+The queue list shows name, phone, doctor, clinic, time, status and a reason code, and the emergency
+contact on emergency cards. Address and date of birth appear only when a person in the queue is opened
+(`patient_details`), which is audited. The desk never sees what a patient typed to the assistant or any
+record content. Every read of a patient and every change is written to audit_event under the staff
+member's id, so "who saw this record" has an answer.
 """
 
 from __future__ import annotations
@@ -63,7 +64,9 @@ def queue(c, staff_id: str, trace_id: str) -> dict[str, Any]:
                 "patient": {"patient_id": str(r[4]), "name": r[5], "phone": r[6]},
                 # someone to try if the patient does not answer: shown on emergencies only
                 "emergency_contact": (
-                    {"name": r[7], "phone": r[8]} if r[1] == "emergency" and r[7] else None
+                    {"name": r[7], "phone": r[8]}
+                    if r[1] == "emergency" and r[7]
+                    else None
                 ),
             }
             for r in tickets
@@ -121,6 +124,38 @@ def cancel(c, appt_id: str, staff_id: str, trace_id: str) -> str:
             c, staff_id, "desk_cancel_appointment", f"appointment:{appt_id}", trace_id
         )
     return "cancelled"
+
+
+def patient_details(c, patient_id: str, staff_id: str, trace_id: str) -> dict[str, Any]:
+    """Everything the patient entered about themselves, for sending help in an emergency.
+
+    Only patients who are in the queue (an open escalation, or a booking in the queue window) can be
+    opened, so staff cannot browse arbitrary patients; anyone else is "not found". The query reads the
+    patient row and nothing else: no reports, no symptoms, no conversation. Each open is audited.
+    """
+    row = c.execute(
+        """select p.patient_id, p.name, p.phone, p.dob, p.address,
+                  p.emergency_contact_name, p.emergency_contact_phone,
+                  case when p.dob is null then null else date_part('year', age(p.dob))::int end
+           from patient p
+           where p.patient_id = %s
+             and (exists (select 1 from desk_ticket t where t.patient_id = p.patient_id and t.status = 'open')
+                  or exists (select 1 from appointment a join slot sl on sl.slot_id = a.slot_id
+                             where a.patient_id = p.patient_id and sl.starts_at >= now() - interval '1 day'))""",
+        (patient_id,),
+    ).fetchone()
+    if row is None:
+        raise DeskError(404, "not_found", "Patient not found.")
+    _audit(c, staff_id, "desk_view_patient_details", f"patient:{patient_id}", trace_id)
+    return {
+        "patient_id": str(row[0]),
+        "name": row[1],
+        "phone": row[2],
+        "dob": row[3].isoformat() if row[3] else None,
+        "age": row[7],
+        "address": row[4],
+        "emergency_contact": {"name": row[5], "phone": row[6]} if row[5] else None,
+    }
 
 
 def alternatives(c, appt_id: str, staff_id: str, trace_id: str) -> list[dict]:

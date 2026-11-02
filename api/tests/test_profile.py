@@ -231,7 +231,7 @@ def test_desk_sees_the_phone_everywhere_and_the_emergency_contact_only_on_emerge
     assert tickets["front_desk"]["emergency_contact"] is None  # minimum necessary
 
 
-def test_desk_never_receives_address_or_date_of_birth(web, db):
+def test_the_queue_list_never_carries_address_or_date_of_birth(web, db):
     web.put("/profile", headers=h("asha"), json=FULL)
     pid = db.execute(
         "select patient_id from patient where auth_user_id = %s", (web.ids["asha"],)

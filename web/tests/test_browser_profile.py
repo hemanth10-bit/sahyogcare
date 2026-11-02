@@ -32,6 +32,9 @@ def db(site):
         yield c
         c.execute("delete from desk_ticket")
         c.execute("delete from appointment")
+        c.execute(
+            "delete from document where patient_id in (select patient_id from patient where name like 'Desk Test %')"
+        )
         c.execute("delete from patient where name like 'Desk Test %'")
     purge_accounts()
 
@@ -277,5 +280,158 @@ def test_a_patient_who_signs_up_and_has_an_emergency_is_callable_from_the_desk(
     page_text = page.content()
     assert (
         "Lake Road" not in page_text and "1990-04-12" not in page_text
-    )  # the desk never gets these
+    )  # the queue list never carries these; only the audited details dialog does
     patient.context.close()
+
+
+# ---- clicking a patient on the front desk (ADR-19 addendum) ----
+
+
+def full_patient(db, name="Desk Test Asha"):
+    return db.execute(
+        "insert into patient (name, phone, dob, address, emergency_contact_name, emergency_contact_phone, synthetic)"
+        " values (%s, '+919876543210', '1990-04-12', '12 Lake Road, Pune 411001', 'Ravi Kumar', '+919123456789', true)"
+        " returning patient_id",
+        (name,),
+    ).fetchone()[0]
+
+
+def raise_emergency(pid, kind="emergency"):
+    from services.scheduling.repo import PgRepo
+
+    PgRepo().create_desk_ticket(
+        kind=kind,
+        patient_id=str(pid),
+        reason="chest_pain",
+        session_id=uuid.uuid4().hex,
+        trace_id="t",
+    )
+
+
+def test_clicking_a_patient_shows_everything_they_entered(page, site, db):
+    pid = full_patient(db)
+    raise_emergency(pid)
+    staff_sign_in(page, site)
+    page.locator(".ticket-emergency").get_by_role(
+        "button", name="Desk Test Asha"
+    ).click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_be_visible()
+    expect(dialog.get_by_role("heading", name="Desk Test Asha")).to_be_visible()
+    expect(dialog.get_by_role("link", name="+919876543210")).to_have_attribute(
+        "href", "tel:+919876543210"
+    )
+    expect(dialog).to_contain_text("12 Lake Road, Pune 411001")
+    expect(dialog).to_contain_text("1990")
+    expect(dialog).to_contain_text("age ")
+    expect(dialog).to_contain_text("Ravi Kumar")
+    expect(dialog.get_by_role("link", name="+919123456789")).to_have_attribute(
+        "href", "tel:+919123456789"
+    )
+    # nothing here may send an address to an external service (PRD: identified data never reaches an external API)
+    assert dialog.locator("a[href^='http']").count() == 0
+    expect(dialog.get_by_role("link", name="Open in maps")).to_have_count(0)
+    expect(dialog.get_by_role("button", name="Copy address")).to_be_visible()
+    expect(dialog).to_contain_text("Nothing from their reports")
+
+
+def test_the_whole_card_opens_the_details_but_its_own_buttons_do_not(page, site, db):
+    pid = full_patient(db)
+    raise_emergency(pid)
+    staff_sign_in(page, site)
+    card = page.locator(".ticket-emergency")
+    card.get_by_role(
+        "button", name="Mark handled"
+    ).click()  # an action, not a click on the card
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(page.get_by_text("Nothing waiting.")).to_be_visible()
+    raise_emergency(pid, kind="front_desk")
+    page.get_by_role("button", name="Refresh").click()
+    card = page.locator(".ticket-front_desk")
+    expect(card).to_be_visible()
+    card.locator("strong").click()  # a click on the card itself
+    expect(page.get_by_role("dialog")).to_be_visible()
+
+
+def test_escape_closes_the_details_and_focus_returns(page, site, db):
+    pid = full_patient(db)
+    raise_emergency(pid)
+    staff_sign_in(page, site)
+    name = page.locator(".ticket-emergency").get_by_role(
+        "button", name="Desk Test Asha"
+    )
+    name.click()
+    expect(page.get_by_role("dialog")).to_be_visible()
+    page.keyboard.press("Escape")
+    expect(page.get_by_role("dialog")).to_have_count(0)
+    expect(name).to_be_focused()
+
+
+def test_missing_details_are_said_plainly_not_left_blank(page, site, db):
+    pid = db.execute(
+        "insert into patient (name, synthetic) values ('Desk Test Bare', true) returning patient_id"
+    ).fetchone()[0]
+    raise_emergency(pid)
+    staff_sign_in(page, site)
+    page.locator(".ticket-emergency").get_by_role(
+        "button", name="Desk Test Bare"
+    ).click()
+    dialog = page.get_by_role("dialog")
+    expect(dialog).to_contain_text("No phone number on file")
+    expect(dialog).to_contain_text("ask the caller where they are")
+    expect(dialog).to_contain_text("Not provided")
+    expect(dialog.get_by_role("button", name="Copy address")).to_have_count(
+        0
+    )  # nothing to copy
+    expect(dialog.get_by_role("link", name="Open in maps")).to_have_count(0)
+
+
+def test_nothing_from_reports_is_in_the_details_and_every_open_is_logged(
+    page, site, db
+):
+    pid = full_patient(db)
+    raise_emergency(pid)
+    doc = db.execute(
+        "insert into document (patient_id, type, uri, synthetic) values (%s, 'report', 'upload:lab.pdf', true) returning doc_id",
+        (pid,),
+    ).fetchone()[0]
+    db.execute(
+        "insert into doc_chunk (doc_id, patient_id, page, text, embedding) values (%s, %s, 1, 'Hemoglobin 9.9 secret-marker-zebra-quartz-77', %s::vector)",
+        (doc, pid, "[" + ",".join(["0"] * 1024) + "]"),
+    )
+    staff_sign_in(page, site)
+    page.locator(".ticket-emergency").get_by_role(
+        "button", name="Desk Test Asha"
+    ).click()
+    expect(page.get_by_role("dialog")).to_contain_text("Ravi Kumar")
+    dialog_text = page.get_by_role("dialog").inner_text().lower()
+    assert (
+        "zebra" not in dialog_text
+        and "hemoglobin" not in dialog_text
+        and "lab.pdf" not in dialog_text
+    )
+    assert "zebra" not in page.content()
+    n = db.execute(
+        "select count(*) from audit_event where purpose = 'desk_view_patient_details' and record = %s",
+        (f"patient:{pid}",),
+    ).fetchone()[0]
+    assert n == 1
+    db.execute("delete from document where patient_id = %s", (pid,))
+
+
+def test_a_booking_card_opens_the_same_details(page, site, db):
+    from services.scheduling.repo import PgRepo
+
+    pid = full_patient(db)
+    slot = db.execute(
+        "select slot_id from slot where starts_at > now() + interval '2 days' and capacity > 0 order by starts_at limit 1"
+    ).fetchone()[0]
+    PgRepo().book(
+        patient_id=str(pid),
+        slot_id=str(slot),
+        idempotency_key=uuid.uuid4().hex,
+        trace_id="t",
+    )
+    staff_sign_in(page, site)
+    page.locator(".booking").get_by_role("button", name="Desk Test Asha").click()
+    expect(page.get_by_role("dialog")).to_contain_text("12 Lake Road")

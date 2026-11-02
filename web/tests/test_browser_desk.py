@@ -110,7 +110,13 @@ def test_cancel_needs_a_second_click_and_then_frees_the_booking(page, site, db):
     card.get_by_role("button", name="Cancel booking").click()
     card.get_by_role("button", name="Yes, cancel it").click()
     expect(page.locator(".booking.status-cancelled")).to_be_visible()
-    expect(page.locator(".booking").get_by_role("button")).to_have_count(0)
+    cancelled = page.locator(".booking.status-cancelled")
+    expect(cancelled.get_by_role("button", name="Cancel booking")).to_have_count(
+        0
+    )  # no more actions on it
+    expect(cancelled.get_by_role("button", name="Move to another time")).to_have_count(
+        0
+    )
     assert db.execute("select status from appointment").fetchone()[0] == "cancelled"
 
 

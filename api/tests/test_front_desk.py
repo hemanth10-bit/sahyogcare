@@ -340,3 +340,198 @@ def test_resolving_a_ticket_removes_it_from_the_queue_and_is_audited(desk, db):
         ).status_code
         == 404
     )
+
+
+# ---- patient details for an emergency (ADR-19 addendum) ----
+
+DETAIL_KEYS = {
+    "patient_id",
+    "name",
+    "phone",
+    "dob",
+    "age",
+    "address",
+    "emergency_contact",
+}
+
+
+@pytest.fixture
+def people(db):
+    """Synthetic patients created for one test and removed after it."""
+    made = []
+
+    def make(name, **cols):
+        cols = {"name": name, "synthetic": True, **cols}
+        pid = db.execute(
+            f"insert into patient ({', '.join(cols)}) values ({', '.join(['%s'] * len(cols))}) returning patient_id",
+            list(cols.values()),
+        ).fetchone()[0]
+        made.append(pid)
+        return pid
+
+    yield make
+    for pid in made:
+        db.execute("delete from desk_ticket where patient_id = %s", (pid,))
+        db.execute("delete from appointment where patient_id = %s", (pid,))
+        db.execute("delete from document where patient_id = %s", (pid,))
+        db.execute("delete from patient where patient_id = %s", (pid,))
+
+
+def full_patient(people):
+    return people(
+        "Desk Detail Asha",
+        phone="+919876543210",
+        dob="1990-04-12",
+        address="12 Lake Road, Pune 411001",
+        emergency_contact_name="Ravi Kumar",
+        emergency_contact_phone="+919123456789",
+    )
+
+
+def raise_emergency(pid, session="d1"):
+    PgRepo().create_desk_ticket(
+        kind="emergency",
+        patient_id=str(pid),
+        reason="chest_pain",
+        session_id=session,
+        trace_id="t",
+    )
+
+
+def test_staff_open_everything_the_patient_entered_for_someone_in_the_queue(
+    desk, db, people
+):
+    from datetime import date
+
+    pid = full_patient(people)
+    raise_emergency(pid)
+    r = desk.get(f"/desk/patients/{pid}", headers=h("staff-meena"))
+    assert r.status_code == 200
+    d = r.json()
+    today, born = date.today(), date(1990, 4, 12)
+    age = today.year - born.year - ((today.month, today.day) < (born.month, born.day))
+    assert d == {
+        "patient_id": str(pid),
+        "name": "Desk Detail Asha",
+        "phone": "+919876543210",
+        "dob": "1990-04-12",
+        "age": age,
+        "address": "12 Lake Road, Pune 411001",
+        "emergency_contact": {"name": "Ravi Kumar", "phone": "+919123456789"},
+    }
+    assert set(d) == DETAIL_KEYS
+
+
+def test_nothing_from_reports_or_symptoms_can_appear(desk, db, people):
+    pid = full_patient(people)
+    raise_emergency(pid)
+    doc = db.execute(
+        "insert into document (patient_id, type, uri, synthetic) values (%s, 'report', 'upload:lab.pdf', true) returning doc_id",
+        (pid,),
+    ).fetchone()[0]
+    vector = "[" + ",".join(["0"] * 1024) + "]"
+    db.execute(
+        "insert into doc_chunk (doc_id, patient_id, page, text, embedding) values (%s, %s, 1, %s, %s::vector)",
+        (
+            doc,
+            pid,
+            "Hemoglobin 9.9 secret-marker-zebra-quartz-77 diagnosis anaemia",
+            vector,
+        ),
+    )
+    raw = desk.get(f"/desk/patients/{pid}", headers=h("staff-meena")).text.lower()
+    for forbidden in (
+        "zebra",
+        "hemoglobin",
+        "anaemia",
+        "diagnosis",
+        "chest_pain",
+        "lab.pdf",
+        "document",
+        "reason",
+    ):
+        assert forbidden not in raw
+    assert (
+        set(desk.get(f"/desk/patients/{pid}", headers=h("staff-meena")).json())
+        == DETAIL_KEYS
+    )
+
+
+def test_missing_details_come_back_as_null_not_made_up(desk, db, people):
+    pid = people("Desk Detail Bare")
+    raise_emergency(pid)
+    d = desk.get(f"/desk/patients/{pid}", headers=h("staff-meena")).json()
+    assert (d["phone"], d["dob"], d["age"], d["address"], d["emergency_contact"]) == (
+        None,
+    ) * 5
+
+
+def test_only_people_in_the_queue_can_be_opened(desk, db, people):
+    stranger = full_patient(people)  # no ticket, no booking
+    assert (
+        desk.get(f"/desk/patients/{stranger}", headers=h("staff-meena")).status_code
+        == 404
+    )
+    assert (
+        desk.get(f"/desk/patients/{uuid.uuid4()}", headers=h("staff-meena")).status_code
+        == 404
+    )
+    assert (
+        desk.get("/desk/patients/not-a-uuid", headers=h("staff-meena")).status_code
+        == 404
+    )
+    raise_emergency(stranger)
+    assert (
+        desk.get(f"/desk/patients/{stranger}", headers=h("staff-meena")).status_code
+        == 200
+    )
+
+
+def test_resolving_the_ticket_closes_the_door(desk, db, people):
+    pid = full_patient(people)
+    raise_emergency(pid)
+    [t] = [
+        x
+        for x in desk.get("/desk/queue", headers=h("staff-meena")).json()["tickets"]
+        if x["patient"]["patient_id"] == str(pid)
+    ]
+    desk.post(f"/desk/tickets/{t['ticket_id']}/resolve", headers=h("staff-meena"))
+    assert (
+        desk.get(f"/desk/patients/{pid}", headers=h("staff-meena")).status_code == 404
+    )
+
+
+def test_a_patient_with_a_booking_in_the_queue_can_be_opened(desk, db, people):
+    pid = full_patient(people)
+    (slot,), *_ = free_slots(db, 1)
+    book(db, pid, slot)
+    assert (
+        desk.get(f"/desk/patients/{pid}", headers=h("staff-meena")).status_code == 200
+    )
+
+
+def test_only_front_desk_staff_may_open_patient_details(desk, db, people):
+    pid = full_patient(people)
+    raise_emergency(pid)
+    assert desk.get(f"/desk/patients/{pid}").status_code == 401
+    assert (
+        desk.get(f"/desk/patients/{pid}", headers=h("asha")).status_code == 403
+    )  # a patient, even this one
+    assert desk.get(f"/desk/patients/{pid}", headers=h("spoof-eve")).status_code == 403
+
+
+def test_every_open_is_audited_and_a_refused_one_is_not(desk, db, people):
+    pid = full_patient(people)
+    stranger = people("Desk Detail Stranger")
+    raise_emergency(pid)
+    desk.get(f"/desk/patients/{pid}", headers=h("staff-meena"))
+    desk.get(f"/desk/patients/{pid}", headers=h("staff-meena"))
+    desk.get(f"/desk/patients/{stranger}", headers=h("staff-meena"))  # 404
+    staff = (
+        f"staff:{desk.ids['staff-meena']}"  # known once the first request has been made
+    )
+    rows = db.execute(
+        "select role, record from audit_event where actor = %s and purpose = 'desk_view_patient_details'",
+        (staff,),
+    ).fetchall()
+    assert sorted(rows) == [("front_desk", f"patient:{pid}")] * 2

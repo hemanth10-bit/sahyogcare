@@ -180,3 +180,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** showing address and date of birth to the desk (not needed to place a call; PRD says demographics); trusting the phone from the browser or from `user_metadata` (user-writable); requiring a complete profile before using the portal (blocks care for a data-entry reason)
 - **Agent was wrong about:** the extra nav link overflowed the header at 320 px (found by the earlier no-sideways-scroll test); the saved profile loaded after sign-in and overwrote what a fast typist had entered (found by a browser test, fixed with a dirty-field check); I first expected the existing signed-in-box test to be unaffected, but the nudge changes its text
 - **Evals / tests added:** 35 API tests (2 deliberately broken rules fail them), 11 browser tests
+
+### Clickable patient cards (emergency details for the desk)
+- **PR / change:** `services/scheduling/{desk,desk_api}.py`, `web/{front-desk.html,app.js,profile.html}`, `ui/src/styles.css`, ADR-19 addendum, tests
+- **Agent proposed:** fetch details on demand (not in the list), only for patients in the queue, audited per open, from a query that touches the patient row only; a native dialog; the whole card and the name button both open it; plain wording for missing values
+- **Accepted:** pending human review
+- **Rejected, and why:** an \"Open in maps\" link (sends the address to an external service; PRD says identified data never reaches one) in favour of Copy address; putting address and date of birth in the queue list (every card load would expose them and the audit would be per list, not per look); letting staff open any patient by id
+- **Agent was wrong about:** yesterday's decision, written into ADR-19, the profile page and a docstring, that the desk never sees address or date of birth; the user's emergency use case needs them, so those statements had to be found and corrected, including a privacy promise on the patient-facing page that had become untrue; also first drafted the maps link without checking it against the PRD
+- **Evals / tests added:** 8 API tests (2 deliberate breaks of the queue rule and the no-reports rule are caught), 6 browser tests
