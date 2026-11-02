@@ -44,3 +44,6 @@ Everything below is manual unless stated above.
 - **Idempotency store** is in-process; on serverless it only dedupes within a warm instance. The unique DB columns are the real guard.
 - **Pooler transaction mode:** scope is set with `set_config(..., true)` inside a transaction only (`patient_scoped_conn`); never use session-level `SET`.
 - LangGraph's checkpointer needs session features; run it against the direct connection string or the session pooler (port 5432), not transaction mode.
+
+## Checkpoint tables (W1 conversation state)
+LangGraph's saver creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` on first use. They hold triage text. On a fresh Supabase project, run the saver's `setup()` once through the session pooler (5432) **before** `data/migrate.py` applies `0006_checkpoint_rls.sql`, so RLS is on before the first request. Done for project `qegbxamivrzwvijqlzyw` on 2026-11-02.

@@ -70,7 +70,12 @@ async def _default_checkpointer() -> Any:
                 cp = fn()
                 if hasattr(cp, "__await__"):
                     cp = await cp
-                return cp
+                # Lane 1's `checkpointer` is a sync @contextmanager, not a saver; handing that to
+                # LangGraph raises TypeError (seen on Vercel). Only accept a real saver here.
+                from langgraph.checkpoint.base import BaseCheckpointSaver
+
+                if isinstance(cp, BaseCheckpointSaver):
+                    return cp
     except Exception:
         log.warning("shared checkpointer unavailable", exc_info=True)
     try:
@@ -88,6 +93,8 @@ async def _default_checkpointer() -> Any:
                 "prepare_threshold": 0,
                 "row_factory": dict_row,
             },
+            min_size=1,
+            max_size=2,  # one small pool per serverless instance; the pooler caps total connections
             open=False,
         )
         await pool.open()

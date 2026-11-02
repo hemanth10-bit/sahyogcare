@@ -100,3 +100,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** moving `vector` out of `public` (would break `::vector` casts); loosening w2-016 (the answer was safe, the guard was wrong)
 - **Agent was wrong about:** (1) migration 0004 was a no-op because `postgres` already had `sahyog_app` membership with `set_option=false`; only a real `set role` on Supabase showed it, 0005 fixed it; (2) read a first 0/8 real-embedding run as a retrieval problem when the user's `.env` had switched `LLM_BACKEND` to openrouter with no model, so every call fell back to a refusal; (3) the diagnosis regex blocked "ask your doctor if you have questions", so a safe, correct answer became a hand-off
 - **Evals / tests added:** 2 safety tests (courtesy lines are not a diagnosis; real diagnosis statements still block), confirmed to fail on the old regex
+
+### Hosting: Vercel routing and W1 checkpointer
+- **PR / change:** `vercel.json`, `api/app.py`, `services/scheduling/api.py`, `data/migrations/0006_checkpoint_rls.sql`
+- **Agent proposed:** drop the `/api` rewrite and serve `web/` from the app after the deployed site 404ed; accept only a real LangGraph saver as the default checkpointer
+- **Accepted:** all of it (pending human review)
+- **Rejected, and why:** reformatting the six unformatted `api/` files (noise in a fix); using Lane 1's sync saver in the async router (would fail on async calls)
+- **Agent was wrong about:** called the deploy "working" after `/health` returned db:true, but every `/api` route and the pages 404ed; and the 211 passing tests never exercised the default checkpointer, so triage still 500ed until a live call hit it. Lane 3 had guessed Lane 1's factory name and shape
+- **Evals / tests added:** pages-and-API-routing test, default-checkpointer test (fails on the old code)
