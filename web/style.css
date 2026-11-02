@@ -37,7 +37,7 @@ h2 { font-size: 1.15rem; margin: 0 0 8px; }
 .lead { color: var(--muted); margin: 0 0 16px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 12px 0; }
 label { display: block; font-weight: 600; margin: 8px 0 4px; }
-textarea, input[type=text], select, input[type=file] { width: 100%; font: inherit; padding: 10px; color: var(--text);
+textarea, input[type=text], input[type=email], input[type=password], select, input[type=file] { width: 100%; font: inherit; padding: 10px; color: var(--text);
   background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 textarea { min-height: 6.5rem; resize: vertical; }
 button, .btn { font: inherit; font-weight: 600; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--accent);

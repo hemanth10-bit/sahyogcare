@@ -3,7 +3,7 @@
 Base: `/api` on Vercel (rewritten to `api/index.py`), root locally. JSON unless stated. All times ISO 8601 UTC.
 
 ## Conventions
-- Auth: `Authorization: Bearer <token>` from `/auth/login`. Required on every `/w1/*` and `/w2/*` route. The patient id comes only from the token claims (S3); routers receive the dependency `get_patient_id` and never read an id from body or query.
+- Auth: `Authorization: Bearer <token>`: a Supabase Auth access token when `auth_mode` is `supabase` (deployed, ADR-16), or the stub token from `/auth/login` locally (ADR-08). Required on every `/w1/*` and `/w2/*` route. The patient id comes only from the token claims (S3); routers receive the dependency `get_patient_id` and never read an id from body or query.
 - Trace id: every response carries `X-Trace-Id`; send your own `X-Trace-Id` to propagate.
 - Idempotency: every write takes a client-generated key, in the `Idempotency-Key` header or an `idempotency_key` body field. Same key + same route returns the stored response; the DB unique columns (`appointment.idempotency_key`) remain the last line of defence.
 - Errors: `{"error": {"code": str, "message": str, "trace_id": str}}`. Codes: `unauthorized` 401, `forbidden` 403, `not_found` 404, `invalid_request` 422, `conflict` 409, `rate_limited` 429, `internal` 500.
@@ -13,7 +13,13 @@ Base: `/api` on Vercel (rewritten to `api/index.py`), root locally. JSON unless 
 ### GET /health
 `-> {"status": "ok", "db": bool}` (no auth).
 
-### POST /auth/login
+### GET /config
+`-> {"auth_mode": "stub"|"supabase", "supabase_url"?: str, "supabase_key"?: str}` (no auth). The browser uses it to pick the login form. The URL and publishable key are public by design.
+
+### GET /me
+`-> {"name": str}` for the signed-in patient.
+
+### POST /auth/login (stub mode only)
 `{"patient_id": uuid} -> {"token": str}`. Stub OTP (ADR-08): no code is checked. Token is HMAC-signed, 1 h expiry, claims `{sub: patient_id, exp}`.
 
 ### POST /w1/triage

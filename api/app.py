@@ -1,17 +1,18 @@
 """FastAPI app. Lane routers are mounted when their packages exist so the app boots before lanes merge."""
+
 import logging
 import os
 import pathlib
 import uuid
 
 import psycopg
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from api.auth import get_patient_id, issue_token
-from api.errors import install_handlers
+from api.auth import auth_mode, get_patient_id, issue_token
+from api.errors import ApiError, install_handlers
 from services.agent.db import database_url
 
 log = logging.getLogger("sahyog.api")
@@ -29,12 +30,14 @@ def _mount_lanes(app: FastAPI) -> list[str]:
     mounted = []
     try:
         from services.scheduling.api import build_router as w1
+
         app.include_router(w1(get_patient_id), prefix="/w1")
         mounted.append("w1")
     except ImportError:
         log.info("W1 router not present; skipped")
     try:
         from services.records.api import build_router as w2
+
         app.include_router(w2(get_patient_id), prefix="/w2")
         mounted.append("w2")
     except ImportError:
@@ -46,11 +49,22 @@ def create_app() -> FastAPI:
     app = FastAPI(title="Sahyog Care Companion", docs_url="/docs")
     install_handlers(app)
 
-    origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()]
+    origins = [
+        o.strip() for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()
+    ]
     # CORS is limited to configured origins; empty list means none
-    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
-                       allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Trace-Id"],
-                       expose_headers=["X-Trace-Id"])
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=[
+            "Authorization",
+            "Content-Type",
+            "Idempotency-Key",
+            "X-Trace-Id",
+        ],
+        expose_headers=["X-Trace-Id"],
+    )
 
     @app.middleware("http")
     async def trace(request: Request, call_next):
@@ -73,17 +87,45 @@ def create_app() -> FastAPI:
             db = False
         return {"status": "ok", "db": db}
 
+    def stub_only():
+        if auth_mode() != "stub":
+            raise ApiError(404, "not_found", "Not found.")
+
+    @app.get("/config")
+    def config():
+        # Public by design: the Supabase URL and publishable key ship to every browser anyway.
+        mode = auth_mode()
+        if mode != "supabase":
+            return {"auth_mode": mode}
+        return {
+            "auth_mode": mode,
+            "supabase_url": os.environ.get("SUPABASE_URL", ""),
+            "supabase_key": os.environ.get("SUPABASE_PUBLISHABLE_KEY", ""),
+        }
+
+    @app.get("/me")
+    def me(patient_id: str = Depends(get_patient_id)):
+        with psycopg.connect(database_url(), connect_timeout=5) as c:
+            row = c.execute(
+                "select name from patient where patient_id = %s", (patient_id,)
+            ).fetchone()
+        return {"name": row[0] if row else None}
+
     @app.get("/demo/patients")
     def demo_patients():
+        stub_only()
         # Login picker for the demo pages. Synthetic rows only: a real patient (synthetic=false) is
         # never listed, so this cannot leak one. The OTP is stubbed (ADR-08), so remove this route
         # before any real data goes in.
         with psycopg.connect(database_url(), connect_timeout=5) as c:
-            rows = c.execute("select patient_id, name from patient where synthetic order by name").fetchall()
+            rows = c.execute(
+                "select patient_id, name from patient where synthetic order by name"
+            ).fetchall()
         return [{"patient_id": str(r[0]), "name": r[1]} for r in rows]
 
     @app.post("/auth/login", response_model=LoginOut)
     def login(body: LoginIn):
+        stub_only()
         # stub OTP (ADR-08): no code is checked; any known-format patient id gets a token
         return LoginOut(token=issue_token(str(body.patient_id)))
 

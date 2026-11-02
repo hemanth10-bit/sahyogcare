@@ -47,3 +47,11 @@ Everything below is manual unless stated above.
 
 ## Checkpoint tables (W1 conversation state)
 LangGraph's saver creates `checkpoints`, `checkpoint_blobs`, `checkpoint_writes`, `checkpoint_migrations` on first use. They hold triage text. On a fresh Supabase project, run the saver's `setup()` once through the session pooler (5432) **before** `data/migrate.py` applies `0006_checkpoint_rls.sql`, so RLS is on before the first request. Done for project `qegbxamivrzwvijqlzyw` on 2026-11-02.
+
+## Sign-up and login (ADR-16)
+Deployed sites authenticate with Supabase Auth. On Vercel `AUTH_MODE` defaults to `supabase`, so the stub login is off.
+1. Vercel env vars (Production and Preview), both public values: `SUPABASE_URL` = the project URL, `SUPABASE_PUBLISHABLE_KEY` = the `sb_publishable_...` key (Supabase dashboard > Project Settings > API Keys). Until both are set the site says "Sign-in is not available yet".
+2. Supabase dashboard > Authentication > URL Configuration: Site URL = the production domain (`https://sahyogcare.vercel.app`), and add it to Redirect URLs. Confirmation emails link there.
+3. Email confirmation is on. The built-in mailer allows only a few emails an hour; to test faster, turn off "Confirm email" under Authentication > Providers > Email (demo only), or add custom SMTP.
+4. `AUTH_SIGNING_KEY` is no longer used when deployed (stub only).
+5. Migration `0008_patient_auth_user.sql` adds `patient.auth_user_id`. New accounts become `synthetic = false` patients on first sign-in.

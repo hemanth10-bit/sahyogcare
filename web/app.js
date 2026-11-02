@@ -37,7 +37,9 @@ const Sahyog = (() => {
   const safeGet = (k) => { try { return sessionStorage.getItem(k); } catch { return null; } };
   const safeSet = (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* storage blocked: stay in memory */ } };
 
-  const state = { token: safeGet("token"), patient: safeGet("patient") };
+  const state = { token: safeGet("token"), patient: safeGet("patient"), refresh: safeGet("refresh"), name: safeGet("name") };
+  const clearSession = () => ["token", "patient", "refresh", "name"].forEach((k) => { try { sessionStorage.removeItem(k); } catch { /* storage blocked */ } });
+  let cfg = { auth_mode: "stub" }; // from GET /config: "supabase" on a deployed site, "stub" locally
 
   // ---- canned responses (?mock=1) ----
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -85,6 +87,7 @@ const Sahyog = (() => {
     if (opts.body && typeof opts.body === "string") headers["Content-Type"] = "application/json";
     if (state.token) headers.Authorization = "Bearer " + state.token;
     const r = await fetch(base + path, { ...opts, headers });
+    if (r.status === 401 && !opts._retried && state.refresh && (await refreshSession())) return api(path, { ...opts, _retried: true });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       const e = new Error(data.error?.message || T.genericError);
@@ -108,8 +111,7 @@ const Sahyog = (() => {
     if (m) m.hidden = !mock;
   }
 
-  function initLogin(onReady) {
-    const box = $("login");
+  function initStubLogin(box, onReady) {
     const sel = $("patient");
     const fill = (list) => {
       clear(sel);
@@ -134,6 +136,117 @@ const Sahyog = (() => {
       } catch (e) { showError($("login-error"), e); } finally { btn.disabled = false; }
     });
     if (state.token && state.patient) reveal();
+    return box;
+  }
+
+  // ---- Supabase Auth (ADR-16): the browser talks to Supabase for sign-up and login; our API only ever
+  // sees the resulting access token and verifies it with Supabase. Passwords never reach our API. ----
+  const GOTRUE_MESSAGES = {
+    invalid_credentials: "Email or password is wrong.",
+    email_not_confirmed: "Please confirm your email first: open the link we sent you, then log in.",
+    user_already_exists: "That email already has an account. Try logging in.",
+    weak_password: "Please choose a stronger password (at least 8 characters).",
+    over_email_send_rate_limit: "Too many emails were sent. Please wait a few minutes and try again.",
+    over_request_rate_limit: "Too many attempts. Please wait a minute and try again.",
+    signup_disabled: "Sign-ups are turned off right now.",
+  };
+  async function gotrue(path, body, token) {
+    const r = await fetch(cfg.supabase_url + "/auth/v1" + path, {
+      method: "POST",
+      headers: { apikey: cfg.supabase_key, "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+      body: JSON.stringify(body || {}),
+    });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      const e = new Error(GOTRUE_MESSAGES[d.error_code || d.code] || d.msg || d.error_description || d.message || T.genericError);
+      e.status = r.status;
+      throw e;
+    }
+    return d;
+  }
+  const saveSession = (d) => {
+    state.token = d.access_token; state.refresh = d.refresh_token || "";
+    safeSet("token", state.token); safeSet("refresh", state.refresh);
+  };
+  async function refreshSession() {
+    if (!state.refresh || cfg.auth_mode !== "supabase") return false;
+    try { saveSession(await gotrue("/token?grant_type=refresh_token", { refresh_token: state.refresh })); return true; } catch { return false; }
+  }
+
+  function initAccountLogin(box, onReady) {
+    let mode = "login";
+    const email = el("input", { id: "email", type: "email", autocomplete: "email" });
+    const password = el("input", { id: "password", type: "password", autocomplete: "current-password" });
+    const fullname = el("input", { id: "fullname", type: "text", autocomplete: "name" });
+    const nameRow = el("div", { id: "name-row" }, el("label", { for: "fullname" }, "Your name"), fullname);
+    const submit = el("button", { type: "submit", id: "signin-btn" }, "Log in");
+    const toggle = el("button", { type: "button", class: "secondary", id: "toggle-mode" }, "Create an account");
+    const heading = el("h2", { id: "lh" }, "Log in");
+    const msg = el("div", { id: "login-error" });
+    const setMode = (m) => {
+      mode = m;
+      heading.textContent = m === "login" ? "Log in" : "Create your account";
+      submit.textContent = m === "login" ? "Log in" : "Create account";
+      toggle.textContent = m === "login" ? "Create an account" : "I already have an account";
+      password.setAttribute("autocomplete", m === "login" ? "current-password" : "new-password");
+      nameRow.hidden = m === "login";
+    };
+    const form = el("form", { id: "auth-form", novalidate: "" },
+      el("label", { for: "email" }, "Email"), email, el("label", { for: "password" }, "Password"), password, nameRow,
+      el("div", { class: "row" }, submit, toggle));
+    const showForm = () => { clear(box).append(heading, form, msg, el("p", { class: "hint" }, "Demo hospital: please use synthetic reports only, never real medical records.")); box.hidden = false; };
+    async function signedIn() {
+      const me = await api("/me");
+      state.name = me.name || ""; safeSet("name", state.name);
+      const out = el("button", { type: "button", class: "secondary", id: "signout-btn" }, "Log out");
+      out.addEventListener("click", async () => {
+        try { await gotrue("/logout", {}, state.token); } catch { /* the local session is cleared either way */ }
+        clearSession(); location.reload();
+      });
+      clear(box).append(el("h2", { id: "lh" }, "Signed in"), el("p", { id: "login-state", role: "status" }, "Signed in as " + (state.name || "you")), out);
+      box.hidden = false; $("app").hidden = false; onReady && onReady();
+    }
+    toggle.addEventListener("click", () => { clear(msg); setMode(mode === "login" ? "signup" : "login"); });
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault(); clear(msg);
+      const em = email.value.trim(), pw = password.value, nm = fullname.value.trim();
+      if (!em || !pw || (mode === "signup" && !nm)) return showError(msg, new Error(mode === "signup" ? "Please fill in your name, email and password." : "Please enter your email and password."));
+      submit.disabled = true;
+      try {
+        if (mode === "signup") {
+          const d = await gotrue("/signup?redirect_to=" + encodeURIComponent(location.origin), { email: em, password: pw, data: { full_name: nm } });
+          if (!d.access_token) { // email confirmation is on: no session until the link is opened
+            msg.append(el("p", { class: "notice", role: "status" }, `We sent a confirmation link to ${em}. Open it, then come back here and log in.`));
+            setMode("login"); password.value = ""; return;
+          }
+          saveSession(d);
+        } else {
+          saveSession(await gotrue("/token?grant_type=password", { email: em, password: pw }));
+        }
+        await signedIn();
+      } catch (e) { showError(msg, e); } finally { submit.disabled = false; }
+    });
+    setMode("login");
+    if (state.token) signedIn().catch(() => { clearSession(); state.token = null; showForm(); });
+    else showForm();
+    return box;
+  }
+
+  async function loadConfig() {
+    try { const r = await fetch(base + "/config"); if (r.ok) cfg = await r.json(); } catch { /* an API without /config is the stub */ }
+  }
+
+  function initLogin(onReady) {
+    const box = $("login");
+    if (mock) return initStubLogin(box, onReady);
+    box.hidden = true; // decide which form to show before showing any
+    loadConfig().then(() => {
+      if (cfg.auth_mode === "supabase" && !(cfg.supabase_url && cfg.supabase_key)) {
+        clear(box).append(el("h2", {}, "Sign-in is not available yet"), el("p", { class: "notice", role: "alert" }, "This site has not been connected to its sign-in service. Please try again later."));
+        box.hidden = false;
+      } else if (cfg.auth_mode === "supabase") initAccountLogin(box, onReady);
+      else { box.hidden = false; initStubLogin(box, onReady); }
+    });
     return box;
   }
 

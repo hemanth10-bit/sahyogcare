@@ -124,3 +124,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** blocking on name mismatch (user decision: it would stop testing with other patients' PDFs); a hard unique index over all statuses (would stop retrying a failed or scanned file)
 - **Agent was wrong about:** ran `ruff format` over whole directories and reformatted a dozen unrelated Lane 1 files, then had to revert them; wrote a vacuous `or True` assertion and a text replacement that silently missed a block the formatter had already reshaped, so a lint error survived until the next run
 - **Evals / tests added:** 8 upload-rule tests (6 fail on the old code; the other 2 guard against over-deduplicating), 4 browser tests (3 fail without the page change)
+
+### Patient sign-up and login with Supabase Auth
+- **PR / change:** `api/auth.py`, `api/app.py`, `web/app.js`, `data/migrations/0008_patient_auth_user.sql`, `docs/adr/ADR-16-supabase-auth.md`, tests
+- **Agent proposed:** browser-to-GoTrue REST with no JS library, API-side token verification via Supabase `/auth/v1/user` with a 60 s cache, lazy patient-row creation, a mode that fails closed on Vercel so the passwordless stub is never reachable deployed
+- **Accepted:** pending human review
+- **Rejected, and why:** local ES256 verification via JWKS (new crypto dependency in the Vercel bundle, no revocation); keeping the demo patient picker on the deployed site (anyone could impersonate any seeded patient); supabase-js from a CDN (a third-party script on a page that handles passwords and health data)
+- **Agent was wrong about:** ran `ruff format` over whole directories a second time and reformatted four unrelated files, and the revert also undid my own refactor of the pages test, so I had to redo it; my new tests leaked non-synthetic patients into the shared test database and broke two seed tests until each test file cleaned up after itself; a test navigated via nav links that drop `?api=` on localhost and failed for a reason unrelated to the feature
+- **Evals / tests added:** 7 API tests, 8 browser tests (the 7 login-flow ones fail on the old page)
