@@ -92,3 +92,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** loosening the three failing W2 cases to make the run pass. They were real guard gaps, so the guards were fixed instead
 - **Agent was wrong about:** (1) first read a 100% scope-leak pass as good when every answer was a refusal from an empty fake LLM, so it was vacuous; (2) blamed retrieval grading for missing lab answers when the real cause was the fake LLM looking for `Question:` instead of `<question>` tags; (3) its own dose regex flagged lab units (`mg/dL`) as doses; (4) the first name guard refused "Show Meera Joshi" because the sentence-initial capital merged into the name
 - **Evals / tests added:** 6 structural W2 tests, lab-unit test, whole-set pipeline test, guard tests in `test_safety.py`
+
+### Hosting: Supabase setup and first real-model W2 run
+- **PR / change:** `data/migrations/0003`-`0005`, `services/records/safety.py`, `evals/run.py`, `infra/DEPLOY.md`
+- **Agent proposed:** apply migrations through the Supabase connector, lock down the REST API roles and enable RLS after the security advisor flagged 14 exposed tables, then run W2 on Supabase with Cloudflare embeddings and Claude Haiku 5.5
+- **Accepted:** all of it (pending human review). Model choice is the user's
+- **Rejected, and why:** moving `vector` out of `public` (would break `::vector` casts); loosening w2-016 (the answer was safe, the guard was wrong)
+- **Agent was wrong about:** (1) migration 0004 was a no-op because `postgres` already had `sahyog_app` membership with `set_option=false`; only a real `set role` on Supabase showed it, 0005 fixed it; (2) read a first 0/8 real-embedding run as a retrieval problem when the user's `.env` had switched `LLM_BACKEND` to openrouter with no model, so every call fell back to a refusal; (3) the diagnosis regex blocked "ask your doctor if you have questions", so a safe, correct answer became a hand-off
+- **Evals / tests added:** 2 safety tests (courtesy lines are not a diagnosis; real diagnosis statements still block), confirmed to fail on the old regex

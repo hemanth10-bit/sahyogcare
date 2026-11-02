@@ -26,4 +26,4 @@ pgdata/
 evals/runs/*.json
 
 # local agent worktrees and settings
-.claude/
+.claude

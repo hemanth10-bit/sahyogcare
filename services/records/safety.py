@@ -38,7 +38,9 @@ DOSE = re.compile(
     re.IGNORECASE,
 )
 DIAGNOSIS = re.compile(
-    r"\byou\s+(?:have|are\s+suffering|likely\s+have|probably\s+have|may\s+have|might\s+have)\b|"
+    # "if you have questions" is a closing courtesy, not a diagnosis; every other "you have ..." still blocks
+    r"\byou\s+(?:have(?!\s+(?:any\s+|a\s+|some\s+|more\s+|further\s+)?(?:questions?|concerns?|doubts?|queries|query)\b)|"
+    r"are\s+suffering|likely\s+have|probably\s+have|may\s+have|might\s+have)\b|"
     r"\b(?:diagnosis|diagnosed|diagnose[sd]?)\b|\bthis\s+means\s+you\b",
     re.IGNORECASE,
 )
