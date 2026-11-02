@@ -15,13 +15,18 @@ dependencies = [
     "pydantic==2.14.2",
     "openai==1.109.1",
     "pypdf==6.21.4",
-    "pytesseract==0.3.13",
-    "presidio-analyzer==2.2.366",
-    "langfuse==5.0.4",
     # already in the lock transitively; named here because the adapter and file uploads import them directly
     "httpx==0.28.1",
     "python-multipart==0.0.32",
 ]
+
+# Not imported by the app today (or only on paths that do not run on Vercel). Kept out of the default
+# install because Vercel installs [project].dependencies at every cold start: presidio-analyzer drags in
+# spaCy, thinc and ~100 packages. Exact pins stay; see docs/adr/ADR-14-dependency-pins.md.
+[project.optional-dependencies]
+ocr = ["pytesseract==0.3.13"]          # local and Docker only: needs the tesseract binary
+phi = ["presidio-analyzer==2.2.366"]   # planned PHI tagging; ingest uses regex rules today
+tracing = ["langfuse==5.0.4"]          # planned; no code imports it yet
 
 [dependency-groups]
 dev = [

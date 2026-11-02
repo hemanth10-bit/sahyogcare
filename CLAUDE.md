@@ -8,7 +8,7 @@ Read `docs/MEMORY.md` (state and decisions), `docs/RULES.md` (binding), and the 
 
 ## Commands
 
-- Install: `uv sync` (Python 3.12 only; versions are pinned, see `docs/adr/ADR-14-dependency-pins.md`)
+- Install: `uv sync` (Python 3.12 only; versions are pinned, see `docs/adr/ADR-14-dependency-pins.md`). Add `--extra ocr` for Tesseract OCR; `phi` and `tracing` extras hold planned, unused packages
 - Database: `cp .env.example .env`, then `docker compose -f infra/docker-compose.yml up -d`
 - Migrate: `uv run python data/migrate.py`
 - Test: `uv run pytest` (schema tests need the local database running)

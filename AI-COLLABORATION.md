@@ -132,3 +132,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** local ES256 verification via JWKS (new crypto dependency in the Vercel bundle, no revocation); keeping the demo patient picker on the deployed site (anyone could impersonate any seeded patient); supabase-js from a CDN (a third-party script on a page that handles passwords and health data)
 - **Agent was wrong about:** ran `ruff format` over whole directories a second time and reformatted four unrelated files, and the revert also undid my own refactor of the pages test, so I had to redo it; my new tests leaked non-synthetic patients into the shared test database and broke two seed tests until each test file cleaned up after itself; a test navigated via nav links that drop `?api=` on localhost and failed for a reason unrelated to the feature
 - **Evals / tests added:** 7 API tests, 8 browser tests (the 7 login-flow ones fail on the old page)
+
+### Vercel upload timeout and cold-start weight
+- **PR / change:** `pyproject.toml`, `uv.lock`, `vercel.json`, `infra/Dockerfile.api`, ADR-14 addendum
+- **Agent proposed:** read the runtime log instead of guessing, move three unused pins to extras, raise `maxDuration` to 60 s
+- **Accepted:** pending human review
+- **Rejected, and why:** forcing Vercel to use `api/requirements.txt` (no supported switch found; pyproject wins); removing the packages outright (they are planned features)
+- **Agent was wrong about:** called the deploy fine after a health check although DEPLOY.md itself listed "confirm Vercel installs from requirements.txt, not pyproject" as unverified; the upload-time budget was never exercised on a cold instance; set `maxDuration` 10 s from an assumption about the Hobby limit rather than checking
+- **Evals / tests added:** none new (suite run on the slimmer environment is the check that nothing needed the moved packages); cold-start time measured on the deployed site
