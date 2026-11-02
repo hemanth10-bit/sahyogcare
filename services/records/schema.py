@@ -16,12 +16,17 @@ create table if not exists ingest_job (
     detail          text,
     filename        text,
     payload         bytea,
+    content_sha256  text,
     idempotency_key text not null,
     trace_id        text not null,
     created_at      timestamptz not null default now(),
     updated_at      timestamptz not null default now(),
     unique (patient_id, idempotency_key)
 );
+alter table ingest_job add column if not exists content_sha256 text;
+create unique index if not exists ingest_job_patient_content
+    on ingest_job (patient_id, content_sha256)
+    where content_sha256 is not null and status in ('queued', 'processing', 'ready');
 grant select, insert, update, delete on ingest_job to sahyog_app;
 """
 

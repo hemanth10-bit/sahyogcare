@@ -46,6 +46,11 @@ def build_router(get_patient_id: Callable[..., str]) -> APIRouter:
                 trace,
             )
         data = await file.read()
+        notices = []
+        if (n := ingest.name_notice(a, data)) is not None:
+            notices.append(n)
+        if ingest.find_duplicate(a, data):
+            notices.append("You already added this file, so I kept the existing copy.")
         try:
             doc_id, status = ingest.enqueue(
                 a, file.filename or "upload.pdf", data, idempotency_key, trace
@@ -56,7 +61,9 @@ def build_router(get_patient_id: Callable[..., str]) -> APIRouter:
             bg.add_task(
                 ingest.process, doc_id, a.patient_id
             )  # in-process worker; run_pending() is the loop equivalent
-        return UploadResponse(document_id=doc_id, status=status)
+        return UploadResponse(
+            document_id=doc_id, status=status, notice=" ".join(notices) or None
+        )
 
     @router.get("/documents/{document_id}", response_model=StatusResponse)
     def document_status(document_id: str, a: Annotated[AuthContext, Depends(auth)]):

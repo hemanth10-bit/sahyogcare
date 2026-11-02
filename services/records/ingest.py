@@ -9,9 +9,14 @@ block in ask.py.
 from __future__ import annotations
 
 import hashlib
+import io
 import logging
+import re
 import uuid
 from uuid import UUID
+
+import psycopg
+from pypdf import PdfReader
 
 from . import deps, parse, phi
 from .chunk import chunk_pages
@@ -43,31 +48,108 @@ def embed_cached(texts: list[str]) -> list[list[float]]:
     return [_embed_cache[k] for k in keys]
 
 
+def content_hash(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+_LIVE = "status in ('queued', 'processing', 'ready')"  # matches the unique index; failed/needs_ocr may be retried
+
+
+def _existing(
+    c, patient_id: UUID, key: str | None, digest: str
+) -> tuple[str, str] | None:
+    row = c.execute(
+        "select doc_id, status from ingest_job where patient_id = %s"
+        f" and (idempotency_key = %s or (content_sha256 = %s and {_LIVE}))"
+        " order by created_at limit 1",
+        (patient_id, key, digest),
+    ).fetchone()
+    return (str(row[0]), row[1]) if row else None
+
+
+def find_duplicate(auth: AuthContext, data: bytes) -> bool:
+    """True when this patient already has a live copy of these exact bytes."""
+    with deps.patient_scoped_conn(auth.patient_id) as c:
+        return _existing(c, auth.patient_id, None, content_hash(data)) is not None
+
+
+NAME_LINE = re.compile(r"^\s*Patient:\s*(.+?)\s*$", re.MULTILINE)
+
+
+def printed_name(data: bytes) -> str | None:
+    """The name on the report's 'Patient:' line, if the first page has a text layer."""
+    try:
+        text = PdfReader(io.BytesIO(data)).pages[0].extract_text() or ""
+    except Exception:  # noqa: BLE001  # unreadable PDFs are reported by ingest, not here
+        return None
+    m = NAME_LINE.search(text)
+    return m.group(1) if m else None
+
+
+def _name_tokens(name: str) -> set[str]:
+    return set(re.findall(r"[a-z]+", name.lower()))
+
+
+def name_notice(auth: AuthContext, data: bytes) -> str | None:
+    """Warn (never block) when the report names someone other than the signed-in patient.
+
+    The owner always comes from the login, so a mismatched upload still lands in this patient's
+    records; the notice tells them answers may then mix in another person's details.
+    """
+    printed = printed_name(data)
+    if not printed:
+        return None
+    with deps.patient_scoped_conn(auth.patient_id) as c:
+        row = c.execute(
+            "select name from patient where patient_id = %s", (auth.patient_id,)
+        ).fetchone()
+    if not row or _name_tokens(printed) == _name_tokens(row[0]):
+        return None
+    return (
+        f"This report is for {printed}, but you are signed in as {row[0]}. It was added to your records "
+        "anyway, so answers may mix in details about another person."
+    )
+
+
 def enqueue(
     auth: AuthContext, filename: str, data: bytes, idempotency_key: str, trace_id: str
 ) -> tuple[str, str]:
-    """Store the upload and queue it. Same key from the same patient returns the same document."""
+    """Store the upload and queue it. Same key, or the same bytes again, returns the same document."""
     if not data.startswith(b"%PDF"):
         raise ValueError("not_a_pdf")
     if len(data) > MAX_BYTES:
         raise ValueError("too_large")
-    with deps.patient_scoped_conn(auth.patient_id) as c:
-        row = c.execute(
-            "select doc_id, status from ingest_job where patient_id = %s and idempotency_key = %s",
-            (auth.patient_id, idempotency_key),
-        ).fetchone()
-        if row:
-            return str(row[0]), row[1]
-        doc_id = c.execute(
-            "insert into document (patient_id, type, uri, synthetic) values (%s, 'report', %s, true) returning doc_id",
-            (auth.patient_id, f"upload:{filename}"),
-        ).fetchone()[0]
-        c.execute(
-            "insert into ingest_job (doc_id, patient_id, filename, payload, idempotency_key, trace_id)"
-            " values (%s,%s,%s,%s,%s,%s)",
-            (doc_id, auth.patient_id, filename, data, idempotency_key, trace_id),
-        )
-    return str(doc_id), "queued"
+    digest = content_hash(data)
+    try:
+        with deps.patient_scoped_conn(auth.patient_id) as c:
+            if found := _existing(c, auth.patient_id, idempotency_key, digest):
+                return found
+            doc_id = c.execute(
+                "insert into document (patient_id, type, uri, synthetic) values (%s, 'report', %s, true) returning doc_id",
+                (auth.patient_id, f"upload:{filename}"),
+            ).fetchone()[0]
+            c.execute(
+                "insert into ingest_job (doc_id, patient_id, filename, payload, content_sha256, idempotency_key, trace_id)"
+                " values (%s,%s,%s,%s,%s,%s,%s)",
+                (
+                    doc_id,
+                    auth.patient_id,
+                    filename,
+                    data,
+                    digest,
+                    idempotency_key,
+                    trace_id,
+                ),
+            )
+        return str(doc_id), "queued"
+    except psycopg.errors.UniqueViolation:
+        # a concurrent upload of the same key or bytes won the race; its transaction (and our
+        # half-inserted document) rolled back, so return the winner
+        with deps.patient_scoped_conn(auth.patient_id) as c:
+            found = _existing(c, auth.patient_id, idempotency_key, digest)
+        if found:
+            return found
+        raise
 
 
 def _set(

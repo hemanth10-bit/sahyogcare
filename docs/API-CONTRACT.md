@@ -24,13 +24,13 @@ Red-flag rules run before any model step (S1). `red_flag` has no options. Patien
 `{"session_id": str, "slot_id": uuid, "idempotency_key": str} -> {"status": "booked", "booking_id": uuid, "doctor": {...}, "start": iso}`
 
 ### POST /w2/documents
-multipart `file` (PDF) `-> {"document_id": uuid, "status": "queued"|"processing"|"ready"|"failed"}`. OCR runs only locally/in compose (ADR-15); on Vercel the upload is stored and queued.
+multipart `file` (PDF) `-> {"document_id": uuid, "status": "queued"|"processing"|"ready"|"failed"|"needs_ocr", "notice"?: str}`. `notice` is patient-facing: set when the same bytes were already uploaded by this patient (the existing document is returned, no new copy) or when the report's `Patient:` line names someone other than the signed-in patient (warn, never block; the owner is always the login). OCR runs only locally/in compose (ADR-15); on Vercel the upload is stored and queued.
 
 ### GET /w2/documents/{id}
 `-> {"status": ...}` Only the owner's documents; otherwise `not_found`.
 
 ### POST /w2/ask
-`{"question": str} -> {"answer": str, "citations": [{"document_id","chunk_id","page","snippet"}], "refused": bool, "reason"?: str}`
+`{"question": str} -> {"answer": str (never contains chunk or document ids; they are scrubbed and appear only in `citations`), "citations": [{"document_id","chunk_id","page","snippet"}], "refused": bool, "reason"?: str}`
 Scope is applied in SQL via `patient_scoped_conn` (S3). Citations must be inside the retrieved set (S4).
 
 ## Lane integration

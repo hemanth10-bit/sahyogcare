@@ -116,3 +116,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** Node-based Playwright (second toolchain in a Python repo); mocking the API in the browser (the three production bugs were all page-to-API mismatches a mock hides)
 - **Agent was wrong about:** (1) the first mutation check was invalid: zsh read `$v:web/app.js` as a modifier, `git show` failed and wrote an empty app.js, so every test failed for the wrong reason; (2) left a no-op `expect(...) if False else None` line in the first draft, and the first version of the citation assertion checked only that the answer box was non-empty
 - **Evals / tests added:** 6 browser tests; confirmed to fail on the old pages
+
+### Upload rules: repeat uploads, name mismatch, ids in answers
+- **PR / change:** `services/records/{ingest,api,ask,safety,models,schema}.py`, `data/migrations/0007_ingest_content_hash.sql`, `web/app.js`, tests
+- **Agent proposed:** investigate the screenshot against the database first (it was not a leak), then block mismatched uploads, dedupe by content hash and strip ids
+- **Accepted:** the user chose warn instead of block; dedupe and id scrubbing as proposed (pending human review)
+- **Rejected, and why:** blocking on name mismatch (user decision: it would stop testing with other patients' PDFs); a hard unique index over all statuses (would stop retrying a failed or scanned file)
+- **Agent was wrong about:** ran `ruff format` over whole directories and reformatted a dozen unrelated Lane 1 files, then had to revert them; wrote a vacuous `or True` assertion and a text replacement that silently missed a block the formatter had already reshaped, so a lint error survived until the next run
+- **Evals / tests added:** 8 upload-rule tests (6 fail on the old code; the other 2 guard against over-deduplicating), 4 browser tests (3 fail without the page change)

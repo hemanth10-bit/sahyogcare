@@ -44,6 +44,9 @@ class AskResponse(BaseModel):
 class UploadResponse(BaseModel):
     document_id: str
     status: str
+    notice: str | None = (
+        None  # shown to the patient: a repeat upload, or a report naming someone else
+    )
 
 
 class StatusResponse(BaseModel):

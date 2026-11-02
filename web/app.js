@@ -217,6 +217,7 @@ const Sahyog = (() => {
       const fd = new FormData(); fd.append("file", f);
       try {
         const up = mock ? await mockApi("/w2/documents", {}) : await api("/w2/documents", { method: "POST", body: fd, headers: { "Idempotency-Key": crypto.randomUUID() } });
+        if (up.notice) st.append(el("p", { class: "notice", role: "status" }, up.notice));
         const chip = el("p", { class: "status", role: "status" });
         st.append(chip);
         for (let i = 0; i < 60; i++) {
@@ -242,7 +243,7 @@ const Sahyog = (() => {
           out.append(el("section", { class: "notice", role: "status" }, el("h2", {}, T.refusedTitle), el("p", {}, r.answer), el("p", {}, T.refusedHelp)));
         } else {
           const chips = el("ul", { class: "chips", "aria-label": "Sources" });
-          r.citations.forEach((c) => chips.append(el("li", { title: c.snippet || "" }, `${c.document_id} - page ${c.page}`)));
+          r.citations.forEach((c, i) => chips.append(el("li", { title: c.snippet || "" }, `Source ${i + 1} - page ${c.page}`)));
           out.append(el("section", { class: "card" }, el("h2", {}, "Answer"), el("p", {}, r.answer), chips,
             el("p", { class: "hint" }, "This is information from your records, not medical advice.")));
         }

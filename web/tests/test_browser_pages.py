@@ -184,3 +184,62 @@ def test_normal_symptoms_give_a_shortlist_and_a_booking(page, site):
     page.get_by_role("button", name="Choose this time").first.click()
     page.click("#confirm")
     expect(page.get_by_text("Booking reference")).to_be_visible(timeout=15_000)
+
+
+UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}"
+
+
+def upload_pdf(page: Page, name: str) -> None:
+    page.set_input_files("#file", str(REPORTS / name))
+    page.click("#upload-form button")
+
+
+def test_same_file_twice_keeps_one_copy_and_says_so(page, site):
+    sign_in(page, site, "my-records.html", "Imran Qureshi")
+    upload_pdf(page, "p04_lab.pdf")
+    expect(page.locator("#upload-status")).to_contain_text(
+        "Ready to ask", timeout=20_000
+    )
+    upload_pdf(page, "p04_lab.pdf")
+    expect(page.locator("#upload-status")).to_contain_text(
+        "already added this file", timeout=20_000
+    )
+    expect(page.locator("#upload-status")).to_contain_text(
+        "Ready to ask", timeout=20_000
+    )
+
+
+def test_report_for_someone_else_warns_but_is_added(page, site):
+    sign_in(page, site, "my-records.html", "Imran Qureshi")
+    upload_pdf(page, "p07_lab.pdf")  # Meera Joshi's report
+    status = page.locator("#upload-status")
+    expect(status).to_contain_text("This report is for Meera Joshi", timeout=20_000)
+    expect(status).to_contain_text("signed in as Imran Qureshi")
+    expect(status).to_contain_text(
+        "Ready to ask", timeout=20_000
+    )  # warned, not blocked
+
+
+def test_matching_report_shows_no_warning(page, site):
+    sign_in(page, site, "my-records.html", "Imran Qureshi")
+    upload_pdf(page, "p04_lab.pdf")
+    expect(page.locator("#upload-status")).to_contain_text(
+        "Ready to ask", timeout=20_000
+    )
+    assert "This report is for" not in page.locator("#upload-status").inner_text()
+
+
+def test_answer_and_sources_show_no_internal_ids(page, site):
+    sign_in(page, site, "my-records.html", "Imran Qureshi")
+    upload_pdf(page, "p04_lab.pdf")
+    expect(page.locator("#upload-status")).to_contain_text(
+        "Ready to ask", timeout=20_000
+    )
+    page.fill("#question", "What was my hemoglobin in the laboratory report?")
+    page.click("#ask-form button")
+    expect(page.locator("#answer ul.chips li").first).to_contain_text(
+        "Source 1", timeout=20_000
+    )
+    import re
+
+    assert not re.search(UUID, page.locator("#answer").inner_text(), re.IGNORECASE)

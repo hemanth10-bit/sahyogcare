@@ -78,6 +78,20 @@ def other_names(question: str, own_name: str | None) -> list[str]:
     return out
 
 
+_UUID = r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+_ID_PAREN = re.compile(rf"\s*\([^()]*{_UUID}[^()]*\)", re.IGNORECASE)
+_ID_LIST = re.compile(
+    rf"\s*\b(?:(?:chunks?|excerpts?|documents?|ids?)\s+)?{_UUID}(?:\s*(?:,|and|&)\s*{_UUID})*",
+    re.IGNORECASE,
+)
+
+
+def scrub_ids(answer: str) -> str:
+    """Internal ids belong in cited_chunk_ids, never in what the patient reads."""
+    out = _ID_LIST.sub("", _ID_PAREN.sub("", answer))
+    return re.sub(r"\s+([,.;:])", r"\1", re.sub(r"[ \t]{2,}", " ", out)).strip()
+
+
 def unsafe_answer(answer: str) -> str | None:
     if DOSE.search(answer):
         return "dose"
