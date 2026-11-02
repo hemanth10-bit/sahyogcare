@@ -113,9 +113,13 @@
   /* layout: one column, one rhythm (4 / 6 / 8) */
   header.site {
     @apply sticky top-0 z-10 flex flex-wrap items-center gap-x-5 gap-y-1 border-b bg-background/80 py-3 backdrop-blur;
-    padding-inline: max(1rem, calc((100% - 40rem) / 2));
+    padding-inline: max(1rem, calc((100% - 64rem) / 2)); /* wider than the reading column, so logo and nav share a row */
   }
-  header.site a.brand { @apply mr-auto text-base font-semibold tracking-tight text-foreground no-underline; }
+  header.site a.brand { @apply mr-auto flex items-center gap-3 text-foreground no-underline; }
+  .logo { @apply block h-9 w-auto; }
+  .dark .logo { filter: brightness(1.25); } /* the brand teal is dim on near-black */
+  .brand-sub { @apply text-sm font-medium tracking-tight text-muted-foreground; }
+  @media (max-width: 23rem) { .brand-sub { display: none; } } /* the logo alone on the narrowest phones */
   nav { @apply flex flex-wrap items-center gap-1; }
   nav a, nav span { @apply rounded-md px-3 py-2 text-sm font-medium text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-accent-foreground; }
   nav a.admin-link { @apply ml-1 border border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground; }

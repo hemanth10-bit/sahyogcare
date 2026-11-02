@@ -188,3 +188,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** an \"Open in maps\" link (sends the address to an external service; PRD says identified data never reaches one) in favour of Copy address; putting address and date of birth in the queue list (every card load would expose them and the audit would be per list, not per look); letting staff open any patient by id
 - **Agent was wrong about:** yesterday's decision, written into ADR-19, the profile page and a docstring, that the desk never sees address or date of birth; the user's emergency use case needs them, so those statements had to be found and corrected, including a privacy promise on the patient-facing page that had become untrue; also first drafted the maps link without checking it against the PRD
 - **Evals / tests added:** 8 API tests (2 deliberate breaks of the queue rule and the no-reports rule are caught), 6 browser tests
+
+### Logo in the header
+- **PR / change:** `web/logo.png`, `ui/tools/make_logo.py`, the five page headers, `ui/src/styles.css`, ADR-18 addendum, tests
+- **Agent proposed:** process the logo (crop, scale to header size, white to transparency) rather than drop the 1 MB file in; test on light and dark backgrounds before using it
+- **Accepted:** pending human review
+- **Rejected, and why:** committing the original (1 MB for a 36 px header, and a white box on the dark theme); recolouring the logo for dark mode (brand change); changing the site accent to match the logo teal without being asked
+- **Agent was wrong about:** the first header put the wider brand and the nav in a 40 rem container, so on a 1100 px desktop the nav wrapped onto a second row; the screenshot showed it, no test would have
+- **Evals / tests added:** 5 header-logo tests (visible, loads, alt text, links home, accessible name), a file test (RGBA and under 60 KB so the 1 MB original cannot slip back in), the 320 px no-sideways-scroll test extended to the profile page

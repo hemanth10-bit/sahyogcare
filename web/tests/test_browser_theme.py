@@ -143,3 +143,50 @@ def test_the_staff_page_links_back_to_the_patient_portal_and_has_no_admin_login(
     expect(page.get_by_role("link", name="Patient portal")).to_be_visible()
     expect(page.get_by_role("link", name="Admin Login")).to_have_count(0)
     context.close()
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "index.html",
+        "find-doctor.html",
+        "my-records.html",
+        "profile.html",
+        "front-desk.html",
+    ],
+)
+def test_the_logo_is_in_the_header_loads_and_links_home(browser, site, name):
+    context = browser.new_context()
+    page = context.new_page()
+    page.goto(f"{site}/{name}")
+    logo = page.locator("header.site a.brand img.logo")
+    expect(logo).to_be_visible()
+    expect(logo).to_have_attribute("alt", "Sahyog")
+    assert page.evaluate(
+        "(() => { const i = document.querySelector('img.logo'); return i.complete && i.naturalWidth > 0; })()"
+    )
+    assert (
+        page.locator("header.site a.brand")
+        .get_attribute("href")
+        .startswith("index.html")
+    )
+    expect(
+        page.get_by_role("link", name="Sahyog Care Companion")
+    ).to_be_visible()  # accessible name: logo alt + text
+    context.close()
+
+
+def test_the_logo_file_is_small_and_transparent():
+    # the supplied original was 1 MB on a white box; a heavy or opaque file would hurt slow networks and the dark theme
+    import pathlib
+    import struct
+
+    path = pathlib.Path(__file__).resolve().parents[1] / "logo.png"
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n"
+    width, height, _bit_depth, color_type = struct.unpack(">IIBB", data[16:26])
+    assert color_type == 6, "logo.png must have an alpha channel (RGBA)"
+    assert len(data) < 60_000, (
+        f"logo.png is {len(data)} bytes; regenerate with ui/tools/make_logo.py"
+    )
+    assert 4 < width / height < 6  # the cropped wordmark, not the padded original

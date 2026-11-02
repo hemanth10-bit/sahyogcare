@@ -25,3 +25,10 @@ Contrast computed from the token values, light and dark (all text pairings >= 5.
 
 ## Known issue left alone (outside "presentation only")
 After login the account box shows the text "null" beside Log out: `signedIn()` in `app.js` passes a `null` role notice to `append()`. A one-line JavaScript fix; not made because the request forbids touching auth code.
+
+## Addendum: the Sahyog logo in the header (2026-11-02)
+The client's logo (`Sahyog Healthcare Logo.png`, a single-colour mark on a white background, 2078x757, 1 MB) is shown in every page header, next to the text "Care Companion" (hidden below 23 rem so the logo fits the narrowest phones).
+- **`web/logo.png` is generated, not copied:** `ui/tools/make_logo.py` crops the empty margin, scales to 3x the 36 px display height, and turns the white background into transparency while keeping the exact brand colour (#047e84), so it works on the light and dark themes without a white box. 511x108, 29 KB (was 1 MB). Regenerate with `uv run --with pillow python ui/tools/make_logo.py <original>`; Pillow is only needed for that, not by the site. A test fails if the file is large or opaque.
+- **Dark mode:** the logo is lifted 25% in brightness (`filter`) because the brand teal is dim on near-black; the hue is unchanged.
+- **Header width:** the header container is now 64 rem (the reading column stays 40 rem) so the logo and the five nav items share one row on a desktop.
+- **Brand vs accent:** the logo teal (#047e84) is lighter than the site accent (#00696a). White text on the logo teal is 4.86:1 (passes, narrowly), so the accent was left as is; aligning the two is a token change in `ui/src/styles.css` if wanted.

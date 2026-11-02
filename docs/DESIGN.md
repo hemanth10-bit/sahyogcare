@@ -70,7 +70,7 @@ Keyboard-operable, screen-reader labels, ≥ 4.5:1 contrast, no colour-only mean
 
 ## 7. Visual language (Proposal)
 
-The deck's diagrams use a pink/magenta/violet/gold palette with a glass surface; that is delivery-office styling, not client branding. Until the client supplies brand assets:
+The deck's diagrams use a pink/magenta/violet/gold palette with a glass surface; that is delivery-office styling, not client branding. Until the client supplies brand assets (the Sahyog logo is now in the header, see ADR-18; no wider brand guide yet):
 - Neutral, calm clinical palette; one accent; reserved red only for emergencies.
 - Semantic roles shared with diagrams: *code = neutral, model = accent, tool = secondary, human-wait = amber*.
 - Tokens defined once (colour, type scale, spacing) and shared across surfaces; light + dark themes.
