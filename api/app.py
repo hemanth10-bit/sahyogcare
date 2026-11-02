@@ -14,6 +14,8 @@ from pydantic import BaseModel
 
 from api.auth import auth_mode, get_identity, get_patient_id, get_staff, issue_token
 from api.errors import ApiError, install_handlers
+from api.profile import build_profile_router
+from api.profile import load as load_profile
 from services.agent.db import database_url
 
 log = logging.getLogger("sahyog.api")
@@ -115,9 +117,10 @@ def create_app() -> FastAPI:
     def me(who: Annotated[dict, Depends(get_identity)]):
         if who["role"] != "patient":  # staff: no patient row, name from sign-up
             return {"name": who["name"], "role": who["role"]}
-        with psycopg.connect(database_url(), connect_timeout=5) as c:
-            row = c.execute("select name from patient where patient_id = %s", (who["patient_id"],)).fetchone()
-        return {"name": row[0] if row else None, "role": "patient"}
+        prof = load_profile(who["patient_id"])
+        return {"name": prof["name"], "role": "patient", "profile_complete": prof["complete"]}
+
+    app.include_router(build_profile_router(get_patient_id))
 
     @app.get("/demo/patients")
     def demo_patients():

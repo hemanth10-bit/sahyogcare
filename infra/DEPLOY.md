@@ -65,3 +65,5 @@ Staff accounts are ordinary Supabase users with `app_metadata.role = 'front_desk
 4. To remove access: set the role to null the same way. Migration `0009_desk_ticket.sql` adds the `desk_ticket` table.
 
 Staff reach the dashboard from the **Admin Login** button in the header of every patient page (it opens `/front-desk.html`, a login-only form: no sign-up there, because staff accounts are made by an admin). Signing in with an account that does not have the role shows "This account is not front desk staff." and no data.
+
+Migration `0010_patient_profile.sql` adds `address`, `emergency_contact_name`, `emergency_contact_phone` to `patient` (applied to the Supabase project 2026-11-02). Apply it before deploying code that reads them. Accounts created before it have no phone: they add one on the profile page.

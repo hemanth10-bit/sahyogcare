@@ -32,7 +32,8 @@ def _iso(v: datetime) -> str:
 
 def queue(c, staff_id: str, trace_id: str) -> dict[str, Any]:
     tickets = c.execute(
-        """select t.ticket_id, t.kind, t.reason, t.created_at, p.patient_id, p.name, p.phone
+        """select t.ticket_id, t.kind, t.reason, t.created_at, p.patient_id, p.name, p.phone,
+                  p.emergency_contact_name, p.emergency_contact_phone
            from desk_ticket t join patient p on p.patient_id = t.patient_id
            where t.status = 'open'
            order by (t.kind = 'emergency') desc, t.created_at limit 100"""
@@ -60,6 +61,10 @@ def queue(c, staff_id: str, trace_id: str) -> dict[str, Any]:
                 "reason": r[2],
                 "created_at": _iso(r[3]),
                 "patient": {"patient_id": str(r[4]), "name": r[5], "phone": r[6]},
+                # someone to try if the patient does not answer: shown on emergencies only
+                "emergency_contact": (
+                    {"name": r[7], "phone": r[8]} if r[1] == "emergency" and r[7] else None
+                ),
             }
             for r in tickets
         ],

@@ -116,7 +116,7 @@
     padding-inline: max(1rem, calc((100% - 40rem) / 2));
   }
   header.site a.brand { @apply mr-auto text-base font-semibold tracking-tight text-foreground no-underline; }
-  nav { @apply flex items-center gap-1; }
+  nav { @apply flex flex-wrap items-center gap-1; }
   nav a, nav span { @apply rounded-md px-3 py-2 text-sm font-medium text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-accent-foreground; }
   nav a.admin-link { @apply ml-1 border border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground; }
   nav span { @apply text-foreground; }
@@ -134,11 +134,11 @@
   .home-links a.card strong { @apply mb-1 block text-lg font-semibold text-primary; }
 
   /* inputs */
-  textarea, input[type="text"], input[type="email"], input[type="password"], select, input[type="file"] {
+  textarea, input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="date"], select, input[type="file"] {
     @apply w-full rounded-lg border border-input bg-background px-3 text-base text-foreground shadow-xs transition
       placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30;
   }
-  textarea, input[type="text"], input[type="email"], input[type="password"], select { @apply min-h-11 py-2; }
+  textarea, input[type="text"], input[type="email"], input[type="password"], input[type="tel"], input[type="date"], select { @apply min-h-11 py-2; }
   textarea { @apply min-h-28 resize-y; }
   input[type="file"] { @apply py-2 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-secondary-foreground hover:file:bg-accent; }
 
@@ -170,7 +170,9 @@
 
   /* login box and account form */
   #auth-form .row { @apply mt-6; }
-  #name-row { @apply mt-4; }
+  #name-row, #phone-row { @apply mt-4; }
+  #phone-row .hint { @apply mb-0; }
+  form h2:not(:first-child) { @apply mt-8; }
 
   /* front desk */
   #tickets, #bookings { @apply mt-8; }

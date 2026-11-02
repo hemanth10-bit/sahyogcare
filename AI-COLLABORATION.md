@@ -172,3 +172,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** a button that goes straight to the dashboard without signing in (would expose patient names and phone numbers to anyone); a separate admin password or backdoor route (a second auth path to keep safe)
 - **Agent was wrong about:** called `test_move_a_booking_to_another_time` stable after three passing runs; it was racing the alternatives request and failed on the next run, found only because this change added tests that ran it again
 - **Evals / tests added:** 5 browser tests (button on each patient page, staff page links back, full path home to Admin Login to dashboard, no sign-up form on the staff page, a patient account still refused)
+
+### Patient profile, sign-up phone, desk call numbers
+- **PR / change:** `data/migrations/0010`, `api/{profile,auth,app}.py`, `services/scheduling/desk.py`, `web/{profile.html,app.js}`, ADR-19, tests
+- **Agent proposed:** server-side validation and normalisation of every number; the sign-up number only seeds the row; the desk gets the phone on every card but the emergency contact on emergencies only and never address or date of birth; a nudge instead of a gate
+- **Accepted:** pending human review
+- **Rejected, and why:** showing address and date of birth to the desk (not needed to place a call; PRD says demographics); trusting the phone from the browser or from `user_metadata` (user-writable); requiring a complete profile before using the portal (blocks care for a data-entry reason)
+- **Agent was wrong about:** the extra nav link overflowed the header at 320 px (found by the earlier no-sideways-scroll test); the saved profile loaded after sign-in and overwrote what a fast typist had entered (found by a browser test, fixed with a dirty-field check); I first expected the existing signed-in-box test to be unaffected, but the nudge changes its text
+- **Evals / tests added:** 35 API tests (2 deliberately broken rules fail them), 11 browser tests

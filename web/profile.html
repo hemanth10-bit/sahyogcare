@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My profile - Sahyog Care Companion</title>
+<meta name="color-scheme" content="light dark">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="profile">
+<header class="site"><a class="brand" href="index.html" data-local="index.html">Sahyog Care Companion</a>
+<nav aria-label="Main"><a href="find-doctor.html" data-local="find-doctor.html">Find my doctor</a><a href="my-records.html" data-local="my-records.html">My records</a><a href="profile.html" data-local="profile.html">My profile</a><a class="admin-link" href="front-desk.html" data-local="front-desk.html">Admin Login</a></nav></header>
+<main>
+<p class="notice" id="mock-flag" role="status" hidden>Canned demo responses: no server is involved.</p>
+<h1>My profile</h1>
+<p class="lead">So the hospital can reach you, and someone you trust if there is an emergency.</p>
+<section class="card" id="login" aria-labelledby="lh">
+<h2 id="lh">Who is using this?</h2>
+<label for="patient">Demo patient</label><select id="patient"></select>
+<div class="row"><button type="button" id="login-btn">Continue</button> <span id="login-state" class="muted" role="status"></span></div>
+<div id="login-error"></div>
+<p class="hint">Demo sign-in only. A real service would verify you with a one-time code.</p>
+</section>
+<div id="app" hidden>
+<form id="profile-form" class="card" novalidate>
+<h2>Your details</h2>
+<p class="hint">Only you can change these. The front desk sees your mobile number and, in an emergency, your emergency contact. It never sees your address or date of birth. This is a demo hospital: please use made-up details, not your real ones.</p>
+<label for="pf-phone">Mobile number</label><input type="tel" id="pf-phone" autocomplete="tel" inputmode="tel" placeholder="98765 43210">
+<label for="pf-dob">Date of birth</label><input type="date" id="pf-dob" autocomplete="bday">
+<label for="pf-address">Address</label><textarea id="pf-address" autocomplete="street-address" maxlength="300"></textarea>
+<h2>Emergency contact</h2>
+<p class="hint">Someone the front desk can call if they cannot reach you. Give both a name and a number, or leave both empty.</p>
+<label for="pf-ec-name">Contact's name</label><input type="text" id="pf-ec-name" autocomplete="off" maxlength="100">
+<label for="pf-ec-phone">Contact's mobile number</label><input type="tel" id="pf-ec-phone" autocomplete="off" inputmode="tel">
+<div class="row"><button type="submit">Save profile</button></div>
+<div id="profile-status" aria-live="polite"></div>
+</form>
+<div id="error"></div>
+</div>
+</main>
+<footer class="muted">Fictional hospital. All people and data are synthetic. Not clinically validated.</footer>
+<script src="app.js"></script>
+</body>
+</html>

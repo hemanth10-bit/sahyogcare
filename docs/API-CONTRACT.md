@@ -54,4 +54,11 @@ All routes need a Supabase token whose `app_metadata.role` is `front_desk`: 401 
 - `POST /desk/appointments/{id}/cancel -> {"status": "cancelled"}` (409 unless booked; repeating is a no-op).
 - `GET /desk/appointments/{id}/alternatives -> {"slots": [{slot_id, doctor, clinic, starts_at}]}` up to 10 free future slots, same specialty.
 - `POST /desk/appointments/{id}/reassign {"slot_id": uuid} -> {"status": "moved"}` (409: different specialty, past, full, or the patient already holds it).
-`GET /me` now returns `{"name", "role": "patient"|"front_desk"}`; patient routes answer 403 to a staff token.
+`GET /me` returns `{"name", "role": "patient"|"front_desk", "profile_complete"?: bool}` (the last for patients); patient routes answer 403 to a staff token.
+
+
+## Patient profile (patient token only; staff get 403; ADR-19)
+- `GET /profile -> {"name", "phone", "dob": "YYYY-MM-DD"|null, "address", "emergency_contact_name", "emergency_contact_phone", "complete": bool}`.
+- `PUT /profile {"phone"?, "dob"?, "address"?, "emergency_contact_name"?, "emergency_contact_phone"?}` replaces all five fields (blank or missing clears one). Needs `Idempotency-Key`. Phones are stored as E.164 (`+919876543210`). 422 with a plain message for a bad number, an impossible date, an address over 300 characters, or an emergency contact with only a name or only a number.
+- Sign-up sends `phone` in the Supabase user metadata; it only seeds the patient row.
+- `GET /desk/queue` tickets now carry `patient.phone` (or null) and, for `kind == "emergency"` only, `emergency_contact: {name, phone} | null`. Address and date of birth are never returned.

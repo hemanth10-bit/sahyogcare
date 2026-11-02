@@ -55,7 +55,10 @@ def supabase_site(serve):
         return {
             "id": acct["id"],
             "email_confirmed_at": "2026-11-02T00:00:00Z",
-            "user_metadata": {"full_name": acct["name"]},
+            "user_metadata": {
+                "full_name": acct["name"],
+                **({"phone": acct["phone"]} if acct.get("phone") else {}),
+            },
             # the role lives in app_metadata, which only an admin can set
             "app_metadata": {"role": acct["role"]} if acct.get("role") else {},
         }
@@ -82,6 +85,7 @@ def add_account(
     name: str,
     role: str | None = None,
     password: str = "a-long-test-password",
+    phone: str | None = None,
 ) -> str:
     """An already-confirmed account (staff are made by an admin, not by the sign-up form)."""
     site.accounts[email] = {
@@ -90,6 +94,7 @@ def add_account(
         "confirmed": True,
         "id": str(uuid.uuid4()),
         "role": role,
+        "phone": phone,
     }
     return email
 
@@ -145,6 +150,7 @@ def fake_supabase(page: Page, site) -> None:
                 site.accounts[email] = {
                     "password": body["password"],
                     "name": body["data"]["full_name"],
+                    "phone": body["data"].get("phone"),
                     "confirmed": not site.confirm_required,
                     "id": str(uuid.uuid4()),
                 }

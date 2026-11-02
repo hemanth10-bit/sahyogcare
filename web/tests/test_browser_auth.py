@@ -46,6 +46,7 @@ def sign_up(
     open_page(page, site, page_name)
     page.click("#toggle-mode")
     page.fill("#fullname", name)
+    page.fill("#phone", "98765 43210")
     page.fill("#email", email)
     page.fill("#password", "a-long-test-password")
     page.click("#signin-btn")
@@ -159,6 +160,7 @@ def test_another_account_cannot_see_my_records(page, site):
     page.click("#signout-btn")
     page.click("#toggle-mode")
     page.fill("#fullname", "Ben Rao")
+    page.fill("#phone", "91234 56780")
     log_in(page, email="ben@example.test")
     expect(page.locator("#login-state")).to_contain_text("Signed in as Ben Rao")
     page.fill("#question", "What was my hemoglobin in the laboratory report?")
@@ -183,7 +185,7 @@ def test_missing_supabase_settings_say_so_instead_of_a_broken_form(page, site):
     expect(page.locator("#app")).to_be_hidden()
 
 
-def test_signed_in_box_shows_nothing_but_who_and_log_out(page, site):
+def test_signed_in_box_shows_only_who_the_profile_nudge_and_log_out(page, site):
     # a null role notice was passed straight to append(), which prints the word "null" beside Log out
     site.confirm_required = False
     sign_up(page, site)
@@ -193,4 +195,9 @@ def test_signed_in_box_shows_nothing_but_who_and_log_out(page, site):
         for ln in page.locator("#login").inner_text().splitlines()
         if ln.strip()
     ]
-    assert lines == ["Signed in", "Signed in as Asha Patel", "Log out"]
+    assert lines == [
+        "Signed in",
+        "Signed in as Asha Patel",
+        "Your profile is incomplete. Add your emergency contact, address and date of birth.",
+        "Log out",
+    ]

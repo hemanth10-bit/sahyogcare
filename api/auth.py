@@ -23,6 +23,7 @@ import psycopg
 from fastapi import Header
 
 from api.errors import ApiError
+from api.profile import normalize_phone
 from services.agent.db import database_url
 
 TTL_S = 3600
@@ -133,15 +134,18 @@ def _patient_for(user: dict) -> str:
         str((user.get("user_metadata") or {}).get("full_name") or "").strip()[:120]
         or "New patient"
     )
+    # the number asked for at sign-up rides in user_metadata; it is only a seed: validated here, and the
+    # patient can change it in their profile afterwards. An invalid or missing one is stored as null.
+    phone = normalize_phone((user.get("user_metadata") or {}).get("phone"))
     with psycopg.connect(database_url()) as c:
         row = c.execute(
             "select patient_id from patient where auth_user_id = %s", (uid,)
         ).fetchone()
         if row is None:
             row = c.execute(
-                "insert into patient (name, auth_user_id, synthetic) values (%s, %s, false)"
+                "insert into patient (name, phone, auth_user_id, synthetic) values (%s, %s, %s, false)"
                 " on conflict (auth_user_id) do update set auth_user_id = excluded.auth_user_id returning patient_id",
-                (name, uid),
+                (name, phone, uid),
             ).fetchone()
     return str(row[0])
 

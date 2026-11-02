@@ -85,7 +85,7 @@ def test_stub_tokens_and_stub_routes_are_dead_in_supabase_mode(sb, web):
 
 def test_first_sign_in_creates_a_real_patient_and_later_ones_reuse_it(sb, web):
     first = web.get("/me", headers=bearer("asha")).json()
-    assert first == {"name": "Asha", "role": "patient"}
+    assert first == {"name": "Asha", "role": "patient", "profile_complete": False}
     with psycopg.connect(os.environ["DATABASE_URL"]) as c:
         rows = c.execute(
             "select patient_id, synthetic, name from patient where auth_user_id = %s",

@@ -53,6 +53,10 @@ const Sahyog = (() => {
     await wait(350);
     const body = opts.body && typeof opts.body === "string" ? JSON.parse(opts.body) : {};
     if (path === "/auth/login") return { token: "mock-" + body.patient_id };
+    if (path === "/profile") {
+      const blank = { name: "Priya (demo)", phone: null, dob: null, address: null, emergency_contact_name: null, emergency_contact_phone: null };
+      return opts.method === "PUT" ? { ...blank, ...body, complete: false } : { ...blank, complete: false };
+    }
     if (path === "/w1/triage") {
       if (RED.test(body.text)) return { status: "red_flag", message: T.emergencyNote };
       const n = (mockTurns[body.session_id] = (mockTurns[body.session_id] || 0) + 1);
@@ -103,12 +107,15 @@ const Sahyog = (() => {
       e.trace ? el("div", { class: "muted" }, "Reference: " + e.trace) : null));
   }
 
-  // ---- shared chrome: banner, nav, login ----
-  function chrome() {
-    const keep = new URLSearchParams(); // carry the test switches across page links
+  // ---- shared chrome: nav, login ----
+  const linkSuffix = (() => { // carry the test switches across page links
+    const keep = new URLSearchParams();
     if (mock) keep.set("mock", "1");
     if (qs.get("api")) keep.set("api", qs.get("api"));
-    const suffix = keep.toString() ? "?" + keep : "";
+    return keep.toString() ? "?" + keep : "";
+  })();
+  function chrome() {
+    const suffix = linkSuffix;
     document.querySelectorAll("a[data-local]").forEach((a) => { a.href = a.getAttribute("data-local") + suffix; });
     const m = $("mock-flag");
     if (m) m.hidden = !mock;
@@ -183,6 +190,9 @@ const Sahyog = (() => {
     const password = el("input", { id: "password", type: "password", autocomplete: "current-password" });
     const fullname = el("input", { id: "fullname", type: "text", autocomplete: "name" });
     const nameRow = el("div", { id: "name-row" }, el("label", { for: "fullname" }, "Your name"), fullname);
+    const phone = el("input", { id: "phone", type: "tel", autocomplete: "tel", inputmode: "tel", placeholder: "98765 43210" });
+    const phoneRow = el("div", { id: "phone-row" }, el("label", { for: "phone" }, "Mobile number"), phone,
+      el("p", { class: "hint" }, "The hospital front desk uses it to call you if needed. You can change it later in your profile."));
     const submit = el("button", { type: "submit", id: "signin-btn" }, "Log in");
     const toggle = el("button", { type: "button", class: "secondary", id: "toggle-mode" }, "Create an account");
     const heading = el("h2", { id: "lh" }, staffPage ? "Staff log in" : "Log in");
@@ -195,9 +205,10 @@ const Sahyog = (() => {
       toggle.textContent = m === "login" ? "Create an account" : "I already have an account";
       password.setAttribute("autocomplete", m === "login" ? "current-password" : "new-password");
       nameRow.hidden = m === "login";
+      phoneRow.hidden = m === "login";
     };
     const form = el("form", { id: "auth-form", novalidate: "" },
-      el("label", { for: "email" }, "Email"), email, el("label", { for: "password" }, "Password"), password, nameRow,
+      el("label", { for: "email" }, "Email"), email, el("label", { for: "password" }, "Password"), password, nameRow, phoneRow,
       el("div", { class: "row" }, submit, toggle));
     const showForm = () => { clear(box).append(heading, form, msg, el("p", { class: "hint" }, staffPage ? "Staff accounts are created by an administrator. Patients: use the patient portal." : "Demo hospital: please use synthetic reports only, never real medical records.")); box.hidden = false; };
     async function signedIn() {
@@ -213,7 +224,10 @@ const Sahyog = (() => {
       const staff = me.role === "front_desk";
       const wrong = onDesk && !staff ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This account is not front desk staff.")
         : !onDesk && staff ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This is a staff account. ", el("a", { href: "front-desk.html" }, "Open the front desk page.")) : null;
-      clear(box).append(el("h2", { id: "lh" }, "Signed in"), el("p", { id: "login-state", role: "status" }, "Signed in as " + (state.name || "you")), ...(wrong ? [wrong] : []), out);
+      const page = document.body.dataset.page;
+      const nudge = me.role === "patient" && me.profile_complete === false && page !== "profile"
+        ? el("p", { class: "notice", id: "profile-nudge" }, "Your profile is incomplete. ", el("a", { href: "profile.html" + linkSuffix }, "Add your emergency contact, address and date of birth.")) : null;
+      clear(box).append(el("h2", { id: "lh" }, "Signed in"), el("p", { id: "login-state", role: "status" }, "Signed in as " + (state.name || "you")), ...(wrong ? [wrong] : []), ...(nudge ? [nudge] : []), out);
       box.hidden = false;
       if (wrong) return;
       $("app").hidden = false; onReady && onReady();
@@ -221,12 +235,14 @@ const Sahyog = (() => {
     toggle.addEventListener("click", () => { clear(msg); setMode(mode === "login" ? "signup" : "login"); });
     form.addEventListener("submit", async (ev) => {
       ev.preventDefault(); clear(msg);
-      const em = email.value.trim(), pw = password.value, nm = fullname.value.trim();
-      if (!em || !pw || (mode === "signup" && !nm)) return showError(msg, new Error(mode === "signup" ? "Please fill in your name, email and password." : "Please enter your email and password."));
+      const em = email.value.trim(), pw = password.value, nm = fullname.value.trim(), ph = phone.value.trim();
+      if (!em || !pw || (mode === "signup" && (!nm || !ph))) return showError(msg, new Error(mode === "signup" ? "Please fill in your name, mobile number, email and password." : "Please enter your email and password."));
+      // light check only; the server validates and normalises the number again
+      if (mode === "signup" && !/^\+?[0-9]{8,15}$/.test(ph.replace(/[\s\-().]/g, ""))) return showError(msg, new Error("That mobile number does not look right. Use 10 digits, or + and the country code."));
       submit.disabled = true;
       try {
         if (mode === "signup") {
-          const d = await gotrue("/signup?redirect_to=" + encodeURIComponent(location.origin), { email: em, password: pw, data: { full_name: nm } });
+          const d = await gotrue("/signup?redirect_to=" + encodeURIComponent(location.origin), { email: em, password: pw, data: { full_name: nm, phone: ph } });
           if (!d.access_token) { // email confirmation is on: no session until the link is opened
             msg.append(el("p", { class: "notice", role: "status" }, `We sent a confirmation link to ${em}. Open it, then come back here and log in.`));
             setMode("login"); password.value = ""; return;
@@ -380,11 +396,44 @@ const Sahyog = (() => {
     });
   }
 
+  // ---- My profile: mobile number, date of birth, address, emergency contact ----
+  function initProfile() {
+    const f = { phone: $("pf-phone"), dob: $("pf-dob"), address: $("pf-address"), ecName: $("pf-ec-name"), ecPhone: $("pf-ec-phone") };
+    const st = $("profile-status"), err = $("error");
+    f.dob.max = new Date().toISOString().slice(0, 10); // not in the future
+    const LABELS = { phone: "mobile number", dob: "date of birth", address: "address", emergency_contact_name: "emergency contact" };
+    // The saved profile arrives after sign-in; never overwrite what the person has already started typing.
+    const dirty = new Set();
+    Object.entries(f).forEach(([k, input]) => input.addEventListener("input", () => dirty.add(k)));
+    const show = (p, force = false) => {
+      const set = (k, input, v) => { if (force || !dirty.has(k)) input.value = v || ""; };
+      set("phone", f.phone, p.phone); set("dob", f.dob, p.dob); set("address", f.address, p.address);
+      set("ecName", f.ecName, p.emergency_contact_name); set("ecPhone", f.ecPhone, p.emergency_contact_phone);
+    };
+    async function start() {
+      try { show(await api("/profile")); clear(err); } catch (e) { showError(err, e); }
+    }
+    $("profile-form").addEventListener("submit", async (ev) => {
+      ev.preventDefault(); clear(err); clear(st);
+      const btn = ev.target.querySelector("button[type=submit]"); btn.disabled = true;
+      try {
+        const p = await api("/profile", { method: "PUT", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({
+          phone: f.phone.value, dob: f.dob.value, address: f.address.value,
+          emergency_contact_name: f.ecName.value, emergency_contact_phone: f.ecPhone.value }) });
+        show(p, true); dirty.clear(); // after a save the server's normalised values win
+        const missing = Object.keys(LABELS).filter((k) => !p[k]).map((k) => LABELS[k]);
+        st.append(el("p", { class: "status", role: "status", id: "profile-saved" }, p.complete ? "Profile saved. It is complete." : "Profile saved. Still to add: " + missing.join(", ") + "."));
+      } catch (e) { showError(err, e); } finally { btn.disabled = false; }
+    });
+    return { start };
+  }
+
   // ---- Front desk (PRD E2-3): escalations and bookings, with cancel / move / resolve ----
   function initDesk() {
     const tix = $("tickets"), bks = $("bookings"), err = $("error"), upd = $("updated");
     const act = (path, body) => api(path, { method: "POST", body: JSON.stringify(body || {}), headers: { "Idempotency-Key": crypto.randomUUID() } });
-    const who = (p) => p.name + (p.phone ? " - " + p.phone : "");
+    const call = (phone) => (phone ? el("a", { href: "tel:" + phone }, phone) : el("span", { class: "muted" }, "No phone number on file"));
+    const person = (p) => el("p", {}, p.name, " - ", call(p.phone));
     const KIND = { emergency: "Emergency: call this patient now", front_desk: "The assistant could not choose a doctor" };
     let timer = null;
     async function change(fn) {
@@ -395,13 +444,16 @@ const Sahyog = (() => {
       const done = el("button", { type: "button", class: "secondary" }, "Mark handled");
       done.addEventListener("click", () => change(() => act(`/desk/tickets/${t.ticket_id}/resolve`)));
       return el("section", { class: "card ticket ticket-" + t.kind },
-        el("strong", {}, KIND[t.kind] || t.kind), el("p", {}, who(t.patient)),
+        el("strong", {}, KIND[t.kind] || t.kind), person(t.patient),
+        t.kind === "emergency" ? (t.emergency_contact
+          ? el("p", {}, "Emergency contact: ", t.emergency_contact.name, " - ", call(t.emergency_contact.phone))
+          : el("p", { class: "muted" }, "No emergency contact on file")) : null,
         el("p", { class: "muted" }, `Reason: ${t.reason} - raised ${when(t.created_at)}`), el("div", { class: "row" }, done));
     }
     function bookingCard(b) {
       const card = el("section", { class: "card booking status-" + b.status },
         el("strong", {}, `${when(b.starts_at)} - ${b.doctor} (${b.specialty})`), el("span", {}, b.clinic),
-        el("p", {}, who(b.patient) + " - " + b.status));
+        el("p", {}, b.patient.name, " - ", call(b.patient.phone), " - " + b.status));
       if (b.status !== "booked") return card;
       const area = el("div", { class: "row" });
       const cancel = el("button", { type: "button", class: "secondary" }, "Cancel booking");
@@ -452,6 +504,7 @@ const Sahyog = (() => {
     const page = document.body.dataset.page;
     if (page === "find") { initLogin(); initFindDoctor(); }
     if (page === "records") { initLogin(); initRecords(); }
+    if (page === "profile") initLogin(initProfile().start);
     if (page === "desk") initLogin(initDesk().start);
   });
   return { api, mock };
