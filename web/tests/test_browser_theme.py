@@ -190,3 +190,15 @@ def test_the_logo_file_is_small_and_transparent():
         f"logo.png is {len(data)} bytes; regenerate with ui/tools/make_logo.py"
     )
     assert 4 < width / height < 6  # the cropped wordmark, not the padded original
+
+
+def test_the_removed_intro_texts_stay_removed(browser, site):
+    context = browser.new_context()
+    page = context.new_page()
+    page.goto(f"{site}/index.html")
+    expect(page.get_by_text("Try without a server")).to_have_count(0)
+    page.goto(f"{site}/front-desk.html")
+    expect(page.get_by_text("People the assistant could not help alone")).to_have_count(
+        0
+    )
+    context.close()

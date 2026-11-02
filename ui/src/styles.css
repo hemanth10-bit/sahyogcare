@@ -132,7 +132,6 @@
   .card { @apply my-4 rounded-xl border bg-card p-5 text-card-foreground shadow-sm; animation: var(--rise); }
   .card > :first-child { @apply mt-0; }
   .card > :last-child { @apply mb-0; }
-  .home-links + .hint { @apply mt-6; }
   .home-links { @apply mt-6 grid gap-4 sm:grid-cols-2; }
   .home-links a.card { @apply m-0 text-card-foreground no-underline transition duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md; }
   .home-links a.card strong { @apply mb-1 block text-lg font-semibold text-primary; }
