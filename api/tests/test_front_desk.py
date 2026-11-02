@@ -278,6 +278,9 @@ def test_reassign_moves_within_the_specialty_and_respects_capacity(desk, db):
         json={"slot_id": str(other_spec_slot)},
     )
     assert wrong.status_code == 409 and "specialty" in wrong.json()["error"]["message"]
+    cap = db.execute("select capacity from slot where slot_id = %s", (s3,)).fetchone()[
+        0
+    ]
     db.execute("update slot set capacity = 1 where slot_id = %s", (s3,))
     book(db, b, s3)  # now full
     full = desk.post(
@@ -292,6 +295,9 @@ def test_reassign_moves_within_the_specialty_and_respects_capacity(desk, db):
         json={"slot_id": str(uuid.uuid4())},
     )
     assert gone.status_code == 404
+    db.execute(
+        "update slot set capacity = %s where slot_id = %s", (cap, s3)
+    )  # leave the seeded slot as found
 
 
 def test_resolving_a_ticket_removes_it_from_the_queue_and_is_audited(desk, db):
@@ -535,3 +541,330 @@ def test_every_open_is_audited_and_a_refused_one_is_not(desk, db, people):
         (staff,),
     ).fetchall()
     assert sorted(rows) == [("front_desk", f"patient:{pid}")] * 2
+
+
+# ---- booking on the patient's behalf from a front-desk card ----
+
+
+def front_desk_card(people, name="Desk Detail Booker", kind="front_desk", session=None):
+    pid = people(name, phone="+919876543210")
+    PgRepo().create_desk_ticket(
+        kind=kind,
+        patient_id=str(pid),
+        reason="patient_requested",
+        session_id=session or uuid.uuid4().hex,
+        trace_id="t",
+    )
+    return pid
+
+
+def ticket_id_of(desk, pid):
+    q = desk.get("/desk/queue", headers=h("staff-meena")).json()
+    return next(
+        t["ticket_id"] for t in q["tickets"] if t["patient"]["patient_id"] == str(pid)
+    )
+
+
+def specialty_name(db, specialty_id):
+    return db.execute(
+        "select name from specialty where specialty_id = %s", (specialty_id,)
+    ).fetchone()[0]
+
+
+def test_specialties_are_listed_for_staff_only(desk, db):
+    r = desk.get("/desk/specialties", headers=h("staff-meena"))
+    names = r.json()["specialties"]
+    assert r.status_code == 200 and names == sorted(names) and len(names) >= 10
+    assert desk.get("/desk/specialties", headers=h("asha")).status_code == 403
+    assert desk.get("/desk/specialties").status_code == 401
+
+
+def test_availability_lists_doctors_with_their_next_free_times(desk, db, people):
+    pid = front_desk_card(people)
+    tid = ticket_id_of(desk, pid)
+    (_s1, _s2), spec, _ = free_slots(db, 2)
+    r = desk.get(
+        f"/desk/tickets/{tid}/availability",
+        params={"specialty": specialty_name(db, spec)},
+        headers=h("staff-meena"),
+    )
+    assert r.status_code == 200
+    doctors = r.json()["doctors"]
+    assert doctors and len(doctors) <= 8
+    for d in doctors:
+        assert set(d) == {"doctor_id", "name", "languages", "clinic", "slots"}
+        starts = [s["starts_at"] for s in d["slots"]]
+        assert 1 <= len(starts) <= 6 and starts == sorted(starts)
+    firsts = [d["slots"][0]["starts_at"] for d in doctors]
+    assert firsts == sorted(firsts)  # the doctor free soonest comes first
+
+
+def test_availability_leaves_out_full_slots_and_ones_the_patient_already_holds(
+    desk, db, people
+):
+    pid = front_desk_card(people)
+    other = people("Desk Detail Other")
+    tid = ticket_id_of(desk, pid)
+    (held, full), spec, _ = free_slots(db, 2, capacity=1)
+    book(db, pid, held)  # the patient already has this one
+    book(db, other, full)  # and someone else has filled this one
+    r = desk.get(
+        f"/desk/tickets/{tid}/availability",
+        params={"specialty": specialty_name(db, spec)},
+        headers=h("staff-meena"),
+    )
+    offered = {s["slot_id"] for d in r.json()["doctors"] for s in d["slots"]}
+    assert str(held) not in offered and str(full) not in offered
+
+
+def test_availability_is_only_for_open_front_desk_requests(desk, db, people):
+    pid = front_desk_card(people)
+    tid = ticket_id_of(desk, pid)
+    (_s,), spec, _ = free_slots(db, 1)
+    name = specialty_name(db, spec)
+    emergency = front_desk_card(people, name="Desk Detail Emergency", kind="emergency")
+    etid = ticket_id_of(desk, emergency)
+    assert (
+        desk.get(
+            f"/desk/tickets/{etid}/availability",
+            params={"specialty": name},
+            headers=h("staff-meena"),
+        ).status_code
+        == 409
+    )
+    assert (
+        desk.get(
+            f"/desk/tickets/{tid}/availability",
+            params={"specialty": "no-such-specialty"},
+            headers=h("staff-meena"),
+        ).status_code
+        == 404
+    )
+    assert (
+        desk.get(
+            f"/desk/tickets/{uuid.uuid4()}/availability",
+            params={"specialty": name},
+            headers=h("staff-meena"),
+        ).status_code
+        == 404
+    )
+    assert (
+        desk.get(
+            "/desk/tickets/nope/availability",
+            params={"specialty": name},
+            headers=h("staff-meena"),
+        ).status_code
+        == 404
+    )
+    assert (
+        desk.get(
+            f"/desk/tickets/{tid}/availability",
+            params={"specialty": name},
+            headers=h("asha"),
+        ).status_code
+        == 403
+    )
+    desk.post(f"/desk/tickets/{tid}/resolve", headers=h("staff-meena"))
+    assert (
+        desk.get(
+            f"/desk/tickets/{tid}/availability",
+            params={"specialty": name},
+            headers=h("staff-meena"),
+        ).status_code
+        == 409
+    )
+
+
+def test_booking_from_the_card_books_for_the_patient_resolves_the_card_and_is_audited(
+    desk, db, people
+):
+    from services.scheduling import notify
+
+    pid = front_desk_card(people)
+    tid = ticket_id_of(desk, pid)
+    (slot,), *_ = free_slots(db, 1)
+    r = desk.post(
+        f"/desk/tickets/{tid}/book",
+        json={"slot_id": str(slot)},
+        headers=h("staff-meena"),
+    )
+    assert r.status_code == 200 and r.json()["status"] == "booked"
+    appt = r.json()["appt_id"]
+    row = db.execute(
+        "select patient_id, slot_id, status from appointment where appt_id = %s",
+        (appt,),
+    ).fetchone()
+    assert (str(row[0]), str(row[1]), row[2]) == (
+        str(pid),
+        str(slot),
+        "booked",
+    )  # the patient's, not the staff member's
+    t = db.execute(
+        "select status, resolved_by from desk_ticket where ticket_id = %s", (tid,)
+    ).fetchone()
+    assert t == ("resolved", f"staff:{desk.ids['staff-meena']}")
+    q = desk.get("/desk/queue", headers=h("staff-meena")).json()
+    assert tid not in {x["ticket_id"] for x in q["tickets"]}
+    assert appt in {b["appt_id"] for b in q["bookings"]}
+    audit = db.execute(
+        "select role, actor from audit_event where purpose = 'desk_book_for_patient' and record = %s",
+        (f"appointment:{appt}",),
+    ).fetchall()
+    assert audit == [("front_desk", f"staff:{desk.ids['staff-meena']}")]
+    assert any(
+        s["booking_id"] == appt for s in notify.SENT
+    )  # the patient's confirmation message was sent
+
+
+def test_booking_needs_a_key_and_a_retry_changes_nothing(desk, db, people):
+    pid = front_desk_card(people)
+    tid = ticket_id_of(desk, pid)
+    (s1, s2), *_ = free_slots(db, 2)
+    assert (
+        desk.post(
+            f"/desk/tickets/{tid}/book",
+            json={"slot_id": str(s1)},
+            headers=h("staff-meena", key=False),
+        ).status_code
+        == 400
+    )
+    first = desk.post(
+        f"/desk/tickets/{tid}/book", json={"slot_id": str(s1)}, headers=h("staff-meena")
+    ).json()
+    again = desk.post(
+        f"/desk/tickets/{tid}/book", json={"slot_id": str(s1)}, headers=h("staff-rao")
+    ).json()
+    assert first["appt_id"] == again["appt_id"]
+    assert (
+        db.execute(
+            "select count(*) from appointment where patient_id = %s", (pid,)
+        ).fetchone()[0]
+        == 1
+    )
+    other = desk.post(
+        f"/desk/tickets/{tid}/book", json={"slot_id": str(s2)}, headers=h("staff-meena")
+    )
+    assert (
+        other.status_code == 409 and "Move" in other.json()["error"]["message"]
+    )  # changing it is the booking's Move
+
+
+def test_booking_refuses_full_past_unknown_and_double_booked_slots_and_books_nothing(
+    desk, db, people
+):
+    pid = front_desk_card(people)
+    other = people("Desk Detail Other")
+    tid = ticket_id_of(desk, pid)
+    (full, past, held), *_ = free_slots(db, 3, capacity=1)
+    book(db, other, full)
+    # edits to seeded slots are undone in `finally`: the next test re-seeds, and a moved slot would collide with it
+    before = db.execute(
+        "select starts_at from slot where slot_id = %s", (past,)
+    ).fetchone()[0]
+    try:
+        db.execute(
+            "update slot set starts_at = now() - interval '1 hour' where slot_id = %s",
+            (past,),
+        )
+        db.execute(
+            "update slot set capacity = 2 where slot_id = %s", (held,)
+        )  # room left, but this patient already has a place
+        book(db, pid, held)
+        cases = [
+            (full, "full"),
+            (past, "past"),
+            (held, "already holds"),
+            (uuid.uuid4(), "not found"),
+        ]
+        for slot, fragment in cases:
+            r = desk.post(
+                f"/desk/tickets/{tid}/book",
+                json={"slot_id": str(slot)},
+                headers=h("staff-meena"),
+            )
+            assert (
+                r.status_code in (404, 409)
+                and fragment in r.json()["error"]["message"].lower()
+            ), (slot, r.text)
+        assert (
+            db.execute(
+                "select status from desk_ticket where ticket_id = %s", (tid,)
+            ).fetchone()[0]
+            == "open"
+        )
+        key = f"desk-ticket:{tid}"
+        assert (
+            db.execute(
+                "select count(*) from appointment where idempotency_key = %s", (key,)
+            ).fetchone()[0]
+            == 0
+        )
+    finally:
+        db.execute("update slot set starts_at = %s where slot_id = %s", (before, past))
+        db.execute("update slot set capacity = 1 where slot_id = %s", (held,))
+
+
+def test_an_emergency_card_cannot_be_booked_and_only_staff_may_book(desk, db, people):
+    emergency = front_desk_card(people, name="Desk Detail Emergency", kind="emergency")
+    ok = front_desk_card(people)
+    etid, tid = ticket_id_of(desk, emergency), ticket_id_of(desk, ok)
+    (slot,), *_ = free_slots(db, 1)
+    assert (
+        desk.post(
+            f"/desk/tickets/{etid}/book",
+            json={"slot_id": str(slot)},
+            headers=h("staff-meena"),
+        ).status_code
+        == 409
+    )
+    assert (
+        desk.post(
+            f"/desk/tickets/{tid}/book", json={"slot_id": str(slot)}, headers=h("asha")
+        ).status_code
+        == 403
+    )
+    assert (
+        desk.post(
+            f"/desk/tickets/{tid}/book",
+            json={"slot_id": str(slot)},
+            headers={"Idempotency-Key": "x"},
+        ).status_code
+        == 401
+    )
+    assert (
+        desk.post(
+            f"/desk/tickets/{uuid.uuid4()}/book",
+            json={"slot_id": str(slot)},
+            headers=h("staff-meena"),
+        ).status_code
+        == 404
+    )
+
+
+def test_two_staff_booking_the_same_card_at_once_make_one_appointment(desk, db, people):
+    import threading
+
+    pid = front_desk_card(people)
+    tid = ticket_id_of(desk, pid)
+    (slot,), *_ = free_slots(db, 1)
+    codes = []
+
+    def go(who):
+        codes.append(
+            desk.post(
+                f"/desk/tickets/{tid}/book", json={"slot_id": str(slot)}, headers=h(who)
+            ).status_code
+        )
+
+    threads = [
+        threading.Thread(target=go, args=(f"staff-{n}",)) for n in ("a", "b", "c", "d")
+    ]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    assert set(codes) <= {200, 409} and codes.count(200) >= 1
+    assert (
+        db.execute(
+            "select count(*) from appointment where patient_id = %s", (pid,)
+        ).fetchone()[0]
+        == 1
+    )

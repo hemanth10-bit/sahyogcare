@@ -193,6 +193,9 @@
   dialog { @apply m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border bg-card p-6 text-card-foreground shadow-lg; }
   dialog[open] { animation: var(--rise); }
   dialog::backdrop { @apply bg-black/50; }
+  #book-dialog { @apply max-w-xl; }
+  .doctor { @apply mt-3 grid gap-1 rounded-lg border p-3; }
+  .doctor .row { @apply mt-2; }
   dl.details dt { @apply mt-4 text-xs font-medium uppercase tracking-wide text-muted-foreground; }
   dl.details dd { @apply mt-1; white-space: pre-line; }
   dl.details + .hint { @apply mt-5; }

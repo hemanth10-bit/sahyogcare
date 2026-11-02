@@ -4,7 +4,7 @@ import uuid
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, Header, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 from pydantic import BaseModel
 
 from . import desk
@@ -12,6 +12,10 @@ from .repo import _conn
 
 
 class ReassignIn(BaseModel):
+    slot_id: str
+
+
+class BookIn(BaseModel):
     slot_id: str
 
 
@@ -57,6 +61,41 @@ def build_desk_router(get_staff: Callable[..., Any]) -> APIRouter:
     ):
         pid = uid(patient_id)
         return run(request, lambda c, t: desk.patient_details(c, pid, staff.user_id, t))
+
+    @router.get("/specialties")
+    def get_specialties(request: Request, staff: Annotated[Any, Depends(get_staff)]):
+        return run(request, lambda c, t: {"specialties": desk.specialties(c)})
+
+    @router.get("/tickets/{ticket_id}/availability")
+    def availability(
+        ticket_id: str,
+        specialty: Annotated[str, Query(min_length=1, max_length=60)],
+        request: Request,
+        staff: Annotated[Any, Depends(get_staff)],
+    ):
+        tid = uid(ticket_id)
+        return run(
+            request,
+            lambda c, t: {
+                "doctors": desk.availability(c, tid, specialty, staff.user_id, t)
+            },
+        )
+
+    @router.post("/tickets/{ticket_id}/book")
+    def book(
+        ticket_id: str,
+        body: BookIn,
+        request: Request,
+        staff: Annotated[Any, Depends(get_staff)],
+        idempotency_key: Key = None,
+    ):
+        tid, sid = uid(ticket_id), uid(body.slot_id)
+        return run(
+            request,
+            lambda c, t: desk.book_for_ticket(c, tid, sid, staff.user_id, t),
+            key=idempotency_key,
+            write=True,
+        )
 
     @router.post("/tickets/{ticket_id}/resolve")
     def resolve(

@@ -127,3 +127,71 @@ def test_slot_not_offered_is_422():
 def test_validation_error_for_missing_key():
     r = client().post("/w1/choose", json={"session_id": "s", "slot_id": "x"})
     assert r.status_code == 422
+
+
+# ---- hand-off to the front desk: a card must exist whenever the patient is told someone will help ----
+
+
+def handoff(c, session="s1", key="k-1234567890"):
+    headers = {"Idempotency-Key": key} if key else {}
+    return c.post("/w1/handoff", json={"session_id": session}, headers=headers)
+
+
+def test_the_patient_choosing_the_front_desk_queues_a_card_with_a_code_not_text():
+    repo = mem_repo()
+    r = handoff(client(repo=repo))
+    assert r.status_code == 200 and r.json()["status"] == "queued"
+    [t] = repo.tickets
+    assert (t["kind"], t["reason"], t["patient_id"]) == (
+        "front_desk",
+        "patient_requested",
+        P1,
+    )
+
+
+def test_handoff_needs_a_key_and_asking_twice_makes_one_card():
+    repo = mem_repo()
+    c = client(repo=repo)
+    assert handoff(c, key=None).status_code == 400
+    assert repo.tickets == []
+    handoff(c)
+    handoff(c, key="another-key-123456")
+    assert len(repo.tickets) == 1
+
+
+def test_a_handoff_the_graph_already_queued_is_not_queued_twice():
+    repo = mem_repo()
+    c = client(repo=repo)
+    c.post("/w1/triage", json={"session_id": "s9", "text": "I don't feel well"})
+    c.post(
+        "/w1/triage", json={"session_id": "s9", "text": "just tired and unwell"}
+    )  # two unclear turns: graph hands off
+    assert [t["reason"] for t in repo.tickets] == ["low_confidence"]
+    handoff(
+        c, session="s9"
+    )  # then the patient also taps the button for the same conversation
+    assert len(repo.tickets) == 1
+
+
+def test_a_failed_handoff_says_so_and_never_claims_help_is_coming():
+    repo = mem_repo()
+
+    def boom(**kw):
+        raise RuntimeError("database down")
+
+    repo.create_desk_ticket = boom
+    r = handoff(client(repo=repo))
+    assert r.status_code == 500
+    assert "could not reach the front desk" in r.json()["error"]["message"]
+
+
+def test_no_doctors_for_the_specialty_also_queues_a_card():
+    from services.scheduling.repo import MemRepo
+
+    repo = MemRepo(specialties=())  # nobody to book
+    r = client(repo=repo).post(
+        "/w1/triage",
+        json={"session_id": "s2", "text": "my knee hurts and is swollen", "age": 34},
+    )
+    assert r.json().get("handoff") == "front_desk"
+    assert [t["reason"] for t in repo.tickets] == ["no_doctors"]

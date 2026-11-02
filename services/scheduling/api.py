@@ -4,6 +4,8 @@ Contract:
   POST /triage {session_id, text, age?, language?} -> {status: red_flag|clarify|shortlist, message, specialty?, options?, handoff?}
   POST /choose {session_id, slot_id, idempotency_key} -> {status: booked, booking_id, doctor, start}
                                                           | {status: slot_unavailable, message, options}
+  POST /handoff {session_id} (+ Idempotency-Key header) -> {status: queued}: the patient asks for the front desk;
+                                                          it puts a card in the desk queue (one per session)
   errors: {error: {code, message, trace_id}}
 The graph thread id is "<patient_id>:<session_id>", so one patient can never resume another patient's session.
 """
@@ -14,9 +16,9 @@ import logging
 import os
 import uuid
 from collections.abc import Callable
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 from langgraph.types import Command
@@ -34,6 +36,14 @@ class TriageIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
     age: int | None = Field(default=None, ge=0, le=120)
     language: str | None = None
+
+
+class HandoffIn(BaseModel):
+    session_id: str = Field(min_length=1, max_length=128)
+
+
+# module level: FastAPI resolves string annotations against module globals, not a function's locals
+Key = Annotated[str | None, Header(alias="Idempotency-Key", max_length=128)]
 
 
 class ChooseIn(BaseModel):
@@ -133,6 +143,25 @@ def build_router(
             holder["g"] = build_graph(repo, llm or _default_llm(), cp)
         return holder["g"]
 
+    async def queue_for_desk(
+        patient_id: str, session_id: str, reason: str, trace_id: str
+    ) -> bool:
+        """Put a card in the front desk queue (one per session). Same session id the graph uses, so a
+        hand-off the graph already queued is not queued twice. Never raises: returns whether it worked."""
+        try:
+            await run_in_threadpool(
+                repo.create_desk_ticket,
+                kind="front_desk",
+                patient_id=str(patient_id),
+                reason=reason,
+                session_id=f"{patient_id}:{session_id}",
+                trace_id=trace_id,
+            )
+            return True
+        except Exception:  # noqa: BLE001  # type and trace only: no identified data in logs
+            log.error("desk hand-off failed reason=%s trace=%s", reason, trace_id)
+            return False
+
     def cfg(patient_id: str, session_id: str) -> dict:
         return {
             "configurable": {
@@ -180,7 +209,39 @@ def build_router(
             resp.update(specialty=out["specialty"], options=out["options"])
         elif status in ("front_desk", "no_doctors"):
             resp["handoff"] = "front_desk"
+            if (
+                status == "no_doctors"
+            ):  # the graph queues the low-confidence hand-off itself; this one it does not
+                await queue_for_desk(
+                    patient_id, body.session_id, "no_doctors", trace_id
+                )
         return resp
+
+    @router.post("/handoff")
+    async def handoff(
+        body: HandoffIn,
+        idempotency_key: Key = None,
+        patient_id: str = Depends(get_patient_id),
+    ):
+        """The patient chose "talk to the front desk". Say so only if a card really was queued."""
+        trace_id = uuid.uuid4().hex
+        if not idempotency_key:
+            return _err(
+                400,
+                "idempotency_key_required",
+                "Send an Idempotency-Key header.",
+                trace_id,
+            )
+        if not await queue_for_desk(
+            patient_id, body.session_id, "patient_requested", trace_id
+        ):
+            return _err(
+                500,
+                "internal_error",
+                "We could not reach the front desk just now. Please try again, or call the hospital.",
+                trace_id,
+            )
+        return {"status": "queued", "trace_id": trace_id}
 
     @router.post("/choose")
     async def choose(body: ChooseIn, patient_id: str = Depends(get_patient_id)):
@@ -261,6 +322,7 @@ def build_router(
             return _err(422, "invalid_choice", out["message"], trace_id)
         if status == "conflict":
             return _err(409, "idempotency_conflict", out["message"], trace_id)
+        await queue_for_desk(patient_id, body.session_id, status or "handoff", trace_id)
         return {
             "status": "clarify",
             "message": out.get("message", ""),

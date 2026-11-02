@@ -9,10 +9,13 @@ member's id, so "who saw this record" has an answer.
 
 from __future__ import annotations
 
+import logging
 from datetime import datetime
 from typing import Any
 
 import psycopg
+
+log = logging.getLogger("sahyog.desk")
 
 
 class DeskError(Exception):
@@ -155,6 +158,153 @@ def patient_details(c, patient_id: str, staff_id: str, trace_id: str) -> dict[st
         "age": row[7],
         "address": row[4],
         "emergency_contact": {"name": row[5], "phone": row[6]} if row[5] else None,
+    }
+
+
+def specialties(c) -> list[str]:
+    return [
+        r[0] for r in c.execute("select name from specialty order by name").fetchall()
+    ]
+
+
+def _open_front_desk_ticket(
+    c, ticket_id: str, *, lock: bool = False
+) -> tuple[str, Any]:
+    """(status, patient_id) of a front-desk request; 404 unknown, 409 for an emergency (those are for
+    dispatch and a call, not for an appointment)."""
+    row = c.execute(
+        "select status, kind, patient_id from desk_ticket where ticket_id = %s"
+        + (" for update" if lock else ""),
+        (ticket_id,),
+    ).fetchone()
+    if row is None:
+        raise DeskError(404, "not_found", "Ticket not found.")
+    if row[1] != "front_desk":
+        raise DeskError(
+            409, "conflict", "Only a request for the front desk can be booked here."
+        )
+    return row[0], row[2]
+
+
+def availability(
+    c, ticket_id: str, specialty: str, staff_id: str, trace_id: str
+) -> list[dict]:
+    """Doctors in one specialty with their next free times, for booking on this patient's behalf."""
+    status, patient_id = _open_front_desk_ticket(c, ticket_id)
+    if status == "resolved":
+        raise DeskError(409, "conflict", "This request was already handled.")
+    spec = c.execute(
+        "select specialty_id from specialty where name = %s", (specialty,)
+    ).fetchone()
+    if spec is None:
+        raise DeskError(404, "not_found", "Unknown specialty.")
+    rows = c.execute(
+        """select doctor_id, name, languages, clinic, slot_id, starts_at from (
+             select d.doctor_id, d.name, d.languages, cl.name as clinic, sl.slot_id, sl.starts_at,
+                    row_number() over (partition by d.doctor_id order by sl.starts_at) as rn
+             from doctor d
+             join slot sl on sl.doctor_id = d.doctor_id
+             join clinic cl on cl.clinic_id = sl.clinic_id
+             where d.specialty_id = %s and sl.starts_at > now()
+               and sl.capacity > (select count(*) from appointment a where a.slot_id = sl.slot_id and a.status = 'booked')
+               and not exists (select 1 from appointment y
+                               where y.patient_id = %s and y.slot_id = sl.slot_id and y.status = 'booked')
+           ) t where rn <= 6 order by starts_at""",
+        (spec[0], patient_id),
+    ).fetchall()
+    doctors: dict[
+        str, dict
+    ] = {}  # insertion order = doctors by their earliest free time
+    for r in rows:
+        d = doctors.setdefault(
+            str(r[0]),
+            {
+                "doctor_id": str(r[0]),
+                "name": r[1],
+                "languages": list(r[2] or []),
+                "clinic": r[3],
+                "slots": [],
+            },
+        )
+        d["slots"].append({"slot_id": str(r[4]), "starts_at": _iso(r[5])})
+    _audit(c, staff_id, "desk_view_availability", f"ticket:{ticket_id}", trace_id)
+    return list(doctors.values())[:8]
+
+
+def book_for_ticket(
+    c, ticket_id: str, slot_id: str, staff_id: str, trace_id: str
+) -> dict[str, Any]:
+    """Book the chosen slot for the patient behind a front-desk request, and close the request.
+
+    One booking per request (the appointment's idempotency key is derived from the ticket), same capacity
+    rules as the patient's own booking (row lock, count under it), audited under the staff member.
+    """
+    key = f"desk-ticket:{ticket_id}"
+    try:
+        with c.transaction():
+            status, patient_id = _open_front_desk_ticket(c, ticket_id, lock=True)
+            prior = c.execute(
+                """select a.appt_id, a.slot_id, d.name, sl.starts_at from appointment a
+                   join slot sl on sl.slot_id = a.slot_id join doctor d on d.doctor_id = sl.doctor_id
+                   where a.idempotency_key = %s""",
+                (key,),
+            ).fetchone()
+            if prior is not None:
+                if str(prior[1]) != str(slot_id):
+                    raise DeskError(
+                        409,
+                        "conflict",
+                        "This request already has a booking. Use Move on the booking to change it.",
+                    )
+                return {
+                    "status": "booked",
+                    "appt_id": str(prior[0]),
+                    "doctor": prior[2],
+                    "starts_at": _iso(prior[3]),
+                }
+            if status == "resolved":
+                raise DeskError(409, "conflict", "This request was already handled.")
+            slot = c.execute(
+                """select sl.capacity, sl.starts_at, d.name from slot sl join doctor d on d.doctor_id = sl.doctor_id
+                   where sl.slot_id = %s for update of sl""",
+                (slot_id,),
+            ).fetchone()
+            if slot is None:
+                raise DeskError(404, "not_found", "Slot not found.")
+            if slot[1] <= datetime.now(slot[1].tzinfo):
+                raise DeskError(409, "conflict", "That slot is in the past.")
+            taken = c.execute(
+                "select count(*) from appointment where slot_id = %s and status = 'booked'",
+                (slot_id,),
+            ).fetchone()[0]
+            if taken >= slot[0]:
+                raise DeskError(409, "conflict", "That slot is full.")
+            appt_id = c.execute(
+                "insert into appointment (patient_id, slot_id, idempotency_key) values (%s, %s, %s) returning appt_id",
+                (patient_id, slot_id, key),
+            ).fetchone()[0]
+            c.execute(
+                "update desk_ticket set status = 'resolved', resolved_at = now(), resolved_by = %s where ticket_id = %s",
+                (f"staff:{staff_id}", ticket_id),
+            )
+            _audit(
+                c, staff_id, "desk_book_for_patient", f"appointment:{appt_id}", trace_id
+            )
+    except psycopg.errors.UniqueViolation:
+        raise DeskError(
+            409, "conflict", "The patient already holds that slot."
+        ) from None
+    try:  # the same confirmation message a self-booked appointment sends (a mock gateway today)
+        from . import notify
+
+        notify.send_booking_sms(booking_id=str(appt_id), trace_id=trace_id)
+    except Exception:  # noqa: BLE001  # a message failure must not undo a booking; no identified data in the log
+        log.error("booking confirmation message failed trace=%s", trace_id)
+    return {
+        "status": "booked",
+        "appt_id": str(appt_id),
+        "doctor": slot[2],
+        "starts_at": _iso(slot[1]),
     }
 
 

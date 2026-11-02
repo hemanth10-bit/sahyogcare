@@ -19,3 +19,11 @@ Status: accepted (draft by agent; pending human review) · Date: 2026-11-02 · I
 
 ## Tests
 `api/tests/test_front_desk.py` (role gate incl. spoofed metadata, stub mode refused, staff are not patients, queue contents and no clinical text, audit rows, cancel and capacity, reassign rules, ticket resolution), graph tests (one ticket per session, codes only, a failing queue never blocks the emergency reply), `web/tests/test_browser_desk.py` (including a patient's red flag reaching the desk in a second browser without what they typed).
+
+## Addendum: hand-off cards and booking on the patient's behalf (2026-11-02)
+**Gap found:** the patient page's "Talk to the front desk" button only displayed a reassuring message and created no ticket, and two other hand-off paths (no doctor free; a booking falling through to a hand-off) also told the patient help was coming without queueing anything. Only the assistant's own "two unclear answers" path made a card.
+- **`POST /w1/handoff`** makes a card (reason `patient_requested`) and the page says help is coming only after it succeeds (an error is shown otherwise). `no_doctors` and the booking fall-through now queue cards too. One card per conversation (same session key the graph uses).
+- **Booking from a card:** on a `front_desk` card, "Book an appointment" opens a dialog: pick a specialty (the card deliberately holds no symptoms, so a person chooses it, on the phone with the patient), then a doctor and a time. `POST /desk/tickets/{id}/book` books for the patient under the same capacity rules (row lock, count under it), closes the card, audits under the staff member, and derives the appointment's idempotency key from the ticket so two staff cannot book one request twice.
+- **Emergency cards cannot be booked:** they need a call and dispatch.
+- **Card titles** say why: asked for the desk, no doctor free, or the assistant could not choose.
+- **Not built:** the patient portal has no "my appointments" view, and the confirmation message is a mock gateway, so the patient only learns the time from the desk's call. Staff cannot yet add a note to a card or reassign a card to a colleague.

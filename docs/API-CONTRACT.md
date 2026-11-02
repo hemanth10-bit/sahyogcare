@@ -29,6 +29,9 @@ Red-flag rules run before any model step (S1). `red_flag` has no options. Patien
 ### POST /w1/choose
 `{"session_id": str, "slot_id": uuid, "idempotency_key": str} -> {"status": "booked", "booking_id": uuid, "doctor": {...}, "start": iso}`
 
+### POST /w1/handoff
+`{"session_id": str}` + `Idempotency-Key` header `-> {"status": "queued"}`. The patient chose "talk to the front desk": puts a `front_desk` card (reason `patient_requested`) in the desk queue, one per conversation (a hand-off the assistant already queued is not queued twice). Returns an error, not "queued", if the card could not be created, so the page never promises help that was not requested. `POST /w1/triage` also queues a card (reason `no_doctors`) when no doctor is free for the specialty.
+
 ### POST /w2/documents
 multipart `file` (PDF) `-> {"document_id": uuid, "status": "queued"|"processing"|"ready"|"failed"|"needs_ocr", "notice"?: str}`. `notice` is patient-facing: set when the same bytes were already uploaded by this patient (the existing document is returned, no new copy) or when the report's `Patient:` line names someone other than the signed-in patient (warn, never block; the owner is always the login). OCR runs only locally/in compose (ADR-15); on Vercel the upload is stored and queued.
 
@@ -64,3 +67,7 @@ All routes need a Supabase token whose `app_metadata.role` is `front_desk`: 401 
 - `GET /desk/queue` tickets now carry `patient.phone` (or null) and, for `kind == "emergency"` only, `emergency_contact: {name, phone} | null`. The queue list never carries address or date of birth; they come only from the details route below.
 
 - `GET /desk/patients/{patient_id}` (staff only) `-> {"patient_id", "name", "phone", "dob", "age", "address", "emergency_contact": {name, phone} | null}`: everything the patient entered about themselves, nothing from reports, symptoms or chat. Only for a patient in the queue (an open escalation, or a booking in the queue window); anyone else is 404. Each successful call writes an `audit_event` (`desk_view_patient_details`, record `patient:<id>`). Missing values are null.
+
+- `GET /desk/specialties -> {"specialties": [name, ...]}` (staff).
+- `GET /desk/tickets/{id}/availability?specialty=<name> -> {"doctors": [{doctor_id, name, languages, clinic, slots: [{slot_id, starts_at}]}]}`: up to 8 doctors (soonest free first), up to 6 free future slots each; leaves out full slots and ones the patient already holds. Only for an open `front_desk` request (409 for emergencies and handled requests; 404 for an unknown specialty).
+- `POST /desk/tickets/{id}/book {"slot_id"}` + `Idempotency-Key -> {"status": "booked", "appt_id", "doctor", "starts_at"}`: books the slot for the patient behind the request, closes the request, audits `desk_book_for_patient`, sends the usual confirmation message (a mock today). One booking per request; repeating returns it; a different slot afterwards is 409 ("use Move on the booking"). 409 too for a full or past slot or one the patient already holds; emergencies cannot be booked this way.

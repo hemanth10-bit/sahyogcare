@@ -65,6 +65,7 @@ const Sahyog = (() => {
       const spec = /skin|rash|itch/i.test(body.text) ? "Dermatology" : /knee|joint|back/i.test(body.text) ? "Orthopedics" : "General medicine";
       return { status: "shortlist", message: "This may be handled by " + spec + ". A doctor will assess you.", specialty: spec, options: mockSlots(spec) };
     }
+    if (path === "/w1/handoff") return { status: "queued" };
     if (path === "/w1/choose") {
       const o = mockSlots("x")[Number(body.slot_id.split("-")[1])];
       return { status: "booked", booking_id: "bk-demo-1", doctor: o.name, start: o.start };
@@ -310,8 +311,15 @@ const Sahyog = (() => {
         const go = el("button", { type: "button" }, "Send");
         go.addEventListener("click", () => reply.value.trim() && send(reply.value.trim()));
         const fd = el("button", { type: "button", class: "secondary" }, T.frontDesk);
-        fd.addEventListener("click", () => clear(out).append(el("p", { class: "notice", role: "status" },
-          "The front desk will help you choose a doctor. You do not need to do anything else.")));
+        fd.addEventListener("click", async () => {
+          // Say help is coming only once the request is really in the front desk's queue.
+          fd.disabled = true; clear(err);
+          try {
+            await api("/w1/handoff", { method: "POST", headers: { "Idempotency-Key": crypto.randomUUID() }, body: JSON.stringify({ session_id: sid }) });
+            clear(out).append(el("p", { class: "notice", role: "status" },
+              "The front desk has your request and will contact you to help choose a doctor. You do not need to do anything else."));
+          } catch (e) { fd.disabled = false; showError(err, e); }
+        });
         out.append(el("section", { class: "card" }, el("h2", {}, T.clarifyLabel), el("p", {}, r.message), reply,
           el("div", { class: "row" }, go, fd)));
         return;
@@ -471,6 +479,66 @@ const Sahyog = (() => {
       return card;
     };
     const KIND = { emergency: "Emergency: call this patient now", front_desk: "The assistant could not choose a doctor" };
+    const REASON_TITLE = { patient_requested: "The patient asked to talk to the front desk", no_doctors: "No doctor was free for what the patient described" };
+    const ticketTitle = (t) => REASON_TITLE[t.reason] || KIND[t.kind] || t.kind;
+
+    // ---- book on the patient's behalf: choose a specialty, then a doctor and a time ----
+    const bkDlg = $("book-dialog"), bkBody = $("bk-body"), bkTitle = $("bk-title");
+    let bkOpener = null, specialties = null;
+    bkDlg.addEventListener("close", () => bkOpener && bkOpener.focus());
+    const nice = (name) => name.replace(/_/g, " ");
+    async function openBooking(t, from) {
+      bkOpener = from; bkTitle.textContent = "Book an appointment for " + t.patient.name;
+      clear(bkBody).append(el("p", { class: "muted", role: "status" }, "Loading..."));
+      bkDlg.showModal();
+      try {
+        if (!specialties) specialties = (await api("/desk/specialties")).specialties;
+      } catch (e) { clear(bkBody); showError(bkBody, e); return; }
+      const results = el("div", { id: "bk-results", "aria-live": "polite" });
+      const select = el("select", { id: "bk-spec" }, el("option", { value: "" }, "Choose a specialty"),
+        ...specialties.map((n) => el("option", { value: n }, nice(n))));
+      clear(bkBody).append(
+        el("p", { class: "hint" }, "Contact: ", call(t.patient.phone), ". Agree a time with the patient, then book it here."),
+        el("label", { for: "bk-spec" }, "Specialty"), select, results);
+      select.addEventListener("change", () => select.value ? showDoctors(t, select.value, results) : clear(results));
+    }
+    async function showDoctors(t, specialty, results) {
+      clear(results).append(el("p", { class: "muted", role: "status" }, "Looking for free times..."));
+      try {
+        const { doctors } = await api(`/desk/tickets/${t.ticket_id}/availability?specialty=${encodeURIComponent(specialty)}`);
+        clear(results);
+        if (!doctors.length) return results.append(el("p", { class: "muted" }, "No free times for this specialty."));
+        doctors.forEach((d) => {
+          const slots = el("div", { class: "row" });
+          d.slots.forEach((sl) => {
+            const b = el("button", { type: "button", class: "secondary" }, when(sl.starts_at));
+            b.addEventListener("click", () => confirmBooking(t, specialty, d, sl, results));
+            slots.append(b);
+          });
+          results.append(el("section", { class: "doctor" }, el("strong", {}, d.name),
+            el("span", { class: "muted" }, d.clinic + (d.languages.length ? " - speaks " + d.languages.join(", ") : "")), slots));
+        });
+      } catch (e) { clear(results); showError(results, e); }
+    }
+    function confirmBooking(t, specialty, d, sl, results) {
+      const key = crypto.randomUUID(); // one key per confirm screen: a double click cannot book twice
+      const yes = el("button", { type: "button" }, "Yes, book it"), back = el("button", { type: "button", class: "secondary" }, "Back");
+      back.addEventListener("click", () => showDoctors(t, specialty, results));
+      yes.addEventListener("click", async () => {
+        yes.disabled = true;
+        try {
+          await api(`/desk/tickets/${t.ticket_id}/book`, { method: "POST", headers: { "Idempotency-Key": key }, body: JSON.stringify({ slot_id: sl.slot_id }) });
+          bkDlg.close(); await load();
+        } catch (e) {
+          // e.g. someone else just took the time: show why, and offer the refreshed list so they can pick again
+          const why = el("div"); showError(why, e);
+          await showDoctors(t, specialty, results);
+          results.prepend(why);
+        }
+      });
+      clear(results).append(el("section", { class: "card" }, el("p", {}, "Book ", el("strong", {}, d.name), ` at ${when(sl.starts_at)} for ${t.patient.name}?`),
+        el("div", { class: "row" }, yes, back)));
+    }
     let timer = null;
     async function change(fn) {
       clear(err);
@@ -479,12 +547,14 @@ const Sahyog = (() => {
     function ticketCard(t) {
       const done = el("button", { type: "button", class: "secondary" }, "Mark handled");
       done.addEventListener("click", () => change(() => act(`/desk/tickets/${t.ticket_id}/resolve`)));
+      const book = t.kind === "front_desk" ? el("button", { type: "button" }, "Book an appointment") : null; // emergencies need a call, not a booking
+      if (book) book.addEventListener("click", () => openBooking(t, book));
       return clickable(el("section", { class: "card ticket ticket-" + t.kind },
-        el("strong", {}, KIND[t.kind] || t.kind), person(t.patient),
+        el("strong", {}, ticketTitle(t)), person(t.patient),
         t.kind === "emergency" ? (t.emergency_contact
           ? el("p", {}, "Emergency contact: ", t.emergency_contact.name, " - ", call(t.emergency_contact.phone))
           : el("p", { class: "muted" }, "No emergency contact on file")) : null,
-        el("p", { class: "muted" }, `Reason: ${t.reason} - raised ${when(t.created_at)}`), el("div", { class: "row" }, done)), t.patient);
+        el("p", { class: "muted" }, `Reason: ${t.reason} - raised ${when(t.created_at)}`), el("div", { class: "row" }, ...(book ? [book] : []), done)), t.patient);
     }
     function bookingCard(b) {
       const card = clickable(el("section", { class: "card booking status-" + b.status },
