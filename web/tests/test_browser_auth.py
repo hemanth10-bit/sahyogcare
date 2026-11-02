@@ -181,3 +181,16 @@ def test_missing_supabase_settings_say_so_instead_of_a_broken_form(page, site):
     expect(page.get_by_text("Sign-in is not available yet")).to_be_visible()
     expect(page.locator("#auth-form")).to_have_count(0)
     expect(page.locator("#app")).to_be_hidden()
+
+
+def test_signed_in_box_shows_nothing_but_who_and_log_out(page, site):
+    # a null role notice was passed straight to append(), which prints the word "null" beside Log out
+    site.confirm_required = False
+    sign_up(page, site)
+    expect(page.locator("#login-state")).to_contain_text("Signed in as Asha Patel")
+    lines = [
+        ln.strip()
+        for ln in page.locator("#login").inner_text().splitlines()
+        if ln.strip()
+    ]
+    assert lines == ["Signed in", "Signed in as Asha Patel", "Log out"]

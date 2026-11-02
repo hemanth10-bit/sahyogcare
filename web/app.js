@@ -208,7 +208,7 @@ const Sahyog = (() => {
       const staff = me.role === "front_desk";
       const wrong = onDesk && !staff ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This account is not front desk staff.")
         : !onDesk && staff ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This is a staff account. ", el("a", { href: "front-desk.html" }, "Open the front desk page.")) : null;
-      clear(box).append(el("h2", { id: "lh" }, "Signed in"), el("p", { id: "login-state", role: "status" }, "Signed in as " + (state.name || "you")), wrong, out);
+      clear(box).append(el("h2", { id: "lh" }, "Signed in"), el("p", { id: "login-state", role: "status" }, "Signed in as " + (state.name || "you")), ...(wrong ? [wrong] : []), out);
       box.hidden = false;
       if (wrong) return;
       $("app").hidden = false; onReady && onReady();
