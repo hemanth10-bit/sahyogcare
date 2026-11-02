@@ -219,7 +219,11 @@ class InprocBackend:
             from evals.fakes import OverlapLLM, WordEmbedder
             from services.records import deps
 
-            deps.override(llm=OverlapLLM(), embedder=WordEmbedder())
+            deps.override(llm=OverlapLLM())
+            # EMBED_BACKEND=cloudflare keeps the real embedder (shared get_embedder), so retrieval
+            # is tested on meaning; otherwise the word-overlap stand-in is used.
+            if os.environ.get("EMBED_BACKEND") != "cloudflare":
+                deps.override(embedder=WordEmbedder())
             self.fakes = True
 
     def run_w1(self, case):
