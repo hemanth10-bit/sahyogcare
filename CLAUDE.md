@@ -13,6 +13,7 @@ Read `docs/MEMORY.md` (state and decisions), `docs/RULES.md` (binding), and the 
 - Migrate: `uv run python data/migrate.py`
 - Test: `uv run pytest` (schema tests need the local database running)
 - Lint/format: `uv run ruff check .` and `uv run ruff format .`
+- Styles: edit `ui/src/styles.css`, then `cd ui && npm ci && npm run build` (Tailwind v4 + shadcn tokens, ADR-18). The compiled `web/style.css` is committed; never edit it by hand. `npm run check` fails if it is stale. Node is only needed to change styles.
 
 Do not bump a pinned dependency to fix a problem. `openai` is held at 1.x because `ragas` needs it; resolve conflicts with `uv lock`, not by guessing versions.
 
@@ -21,7 +22,7 @@ Do not bump a pinned dependency to fix a problem. `openai` is held at 1.x becaus
 - `services/scheduling` W1, `services/records` W2, `services/agent` shared graph code, `services/scribe` (not in Core)
 - `data/` migrations (`data/migrations`, append-only), transforms and their tests, synthetic generators
 - `evals/` golden sets (`evals/sets/*.jsonl`), structural tests, run outputs
-- `infra/` compose and deploy notes, `memo/` executive memo, `docs/` specs and plan
+- `infra/` compose and deploy notes, `memo/` executive memo, `docs/` specs and plan, `ui/` stylesheet source (builds `web/style.css`)
 
 ## Hard rules (full list in `docs/RULES.md`)
 

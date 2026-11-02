@@ -1,0 +1,15 @@
+{
+  "name": "sahyog-ui",
+  "private": true,
+  "version": "0.0.0",
+  "description": "Builds web/style.css from ui/src/styles.css (Tailwind v4 + shadcn/ui design tokens). The pages stay plain HTML and JS; only the compiled CSS is shipped.",
+  "scripts": {
+    "build": "tailwindcss -i src/styles.css -o ../web/style.css --minify",
+    "dev": "tailwindcss -i src/styles.css -o ../web/style.css --watch",
+    "check": "npm run build && git diff --exit-code -- ../web/style.css"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "4.3.3",
+    "tailwindcss": "4.3.3"
+  }
+}

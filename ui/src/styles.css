@@ -1,0 +1,193 @@
+/* Source of web/style.css. Build: `cd ui && npm ci && npm run build` (the compiled file is committed, so
+ * deploys need no Node). Design system: shadcn/ui tokens (CSS variables, radius, component recipes) on
+ * Tailwind v4, without React: the pages are plain HTML and JS and their class names are unchanged, so
+ * components below are styled by those names with @apply.
+ *
+ * docs/DESIGN.md section 7: neutral palette, ONE accent (--primary, teal), red only for emergencies and
+ * errors, tokens defined once, light and dark themes. Section 6: contrast >= 4.5:1, large tap targets. */
+@import "tailwindcss" source(none);
+@source "../../web/*.html";
+
+/* dark mode = a .dark class on <html>, set by theme.js (stored choice, else the system setting) */
+@custom-variant dark (&:is(.dark *));
+
+/* ---- tokens (shadcn names) ---- */
+:root {
+  --radius: 0.625rem;
+  --rise: rise 0.2s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  --background: oklch(0.985 0.002 197);
+  --foreground: oklch(0.2 0.01 197);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.47 0.085 196);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.96 0.004 197);
+  --secondary-foreground: oklch(0.25 0.01 197);
+  --muted: oklch(0.96 0.004 197);
+  --muted-foreground: oklch(0.46 0.012 197);
+  --accent: oklch(0.955 0.018 196); /* shadcn's "accent" is the hover surface; the brand accent is --primary */
+  --accent-foreground: oklch(0.3 0.06 196);
+  --destructive: oklch(0.5 0.2 27);
+  --destructive-foreground: oklch(0.985 0 0);
+  --border: oklch(0.912 0.006 197);
+  --input: oklch(0.64 0.012 197); /* control edges need 3:1 (WCAG 1.4.11); --border stays soft for decoration */
+  --ring: oklch(0.47 0.085 196);
+}
+
+.dark {
+  --background: oklch(0.17 0.008 197);
+  --foreground: oklch(0.95 0.004 197);
+  --card: oklch(0.21 0.009 197);
+  --primary: oklch(0.78 0.11 192);
+  --primary-foreground: oklch(0.2 0.03 195);
+  --secondary: oklch(0.27 0.01 197);
+  --secondary-foreground: oklch(0.95 0.004 197);
+  --muted: oklch(0.27 0.01 197);
+  --muted-foreground: oklch(0.72 0.012 197);
+  --accent: oklch(0.3 0.03 196);
+  --accent-foreground: oklch(0.92 0.03 196);
+  --destructive: oklch(0.72 0.17 22);
+  --destructive-foreground: oklch(0.2 0.04 22);
+  --border: oklch(1 0 0 / 11%);
+  --input: oklch(0.54 0.012 197);
+  --ring: oklch(0.78 0.11 192);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --radius-lg: var(--radius);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: system-ui, -apple-system, "Segoe UI", "Noto Sans", "Noto Sans Devanagari", sans-serif;
+}
+
+/* ---- motion: short, subtle, and off for people who ask ---- */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@layer base {
+  /* Tailwind v4 borders default to currentColor; shadcn points every border and ring at the tokens */
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: var(--border); }
+  html { color-scheme: light; scrollbar-gutter: stable; }
+  html.dark { color-scheme: dark; }
+  body {
+    @apply bg-background font-sans text-[1.0625rem] leading-relaxed text-foreground antialiased;
+    animation: fade 0.25s ease-out both;
+  }
+  p { @apply my-3; }
+  h1 { @apply mt-8 mb-2 text-3xl font-semibold tracking-tight text-balance; }
+  h2 { @apply mb-3 text-lg font-semibold tracking-tight; }
+  a { @apply text-primary underline-offset-4 hover:underline; }
+  label { @apply mt-4 mb-1.5 block text-sm font-medium first:mt-0; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-ring; }
+  [hidden] { display: none !important; }
+  ::selection { @apply bg-primary/25; }
+}
+
+@layer components {
+  /* layout: one column, one rhythm (4 / 6 / 8) */
+  header.site {
+    @apply sticky top-0 z-10 flex flex-wrap items-center gap-x-5 gap-y-1 border-b bg-background/80 py-3 backdrop-blur;
+    padding-inline: max(1rem, calc((100% - 40rem) / 2));
+  }
+  header.site a.brand { @apply mr-auto text-base font-semibold tracking-tight text-foreground no-underline; }
+  nav { @apply flex items-center gap-1; }
+  nav a, nav span { @apply rounded-md px-3 py-2 text-sm font-medium text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-accent-foreground; }
+  main { @apply mx-auto max-w-2xl px-4 pb-8; }
+  .banner { @apply mx-auto mt-4 rounded-lg border bg-muted px-4 py-2 text-sm text-muted-foreground; width: min(100% - 2rem, 40rem); }
+  .banner strong { @apply font-semibold text-foreground; }
+  footer { @apply mx-auto mt-10 border-t py-6 text-center text-sm; width: min(100% - 2rem, 40rem); }
+  .lead { @apply mb-6 text-lg text-muted-foreground; }
+
+  /* card */
+  .card { @apply my-4 rounded-xl border bg-card p-5 text-card-foreground shadow-sm; animation: var(--rise); }
+  .card > :first-child { @apply mt-0; }
+  .card > :last-child { @apply mb-0; }
+  .home-links + .hint { @apply mt-6; }
+  .home-links { @apply mt-6 grid gap-4 sm:grid-cols-2; }
+  .home-links a.card { @apply m-0 text-card-foreground no-underline transition duration-200 hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-md; }
+  .home-links a.card strong { @apply mb-1 block text-lg font-semibold text-primary; }
+
+  /* inputs */
+  textarea, input[type="text"], input[type="email"], input[type="password"], select, input[type="file"] {
+    @apply w-full rounded-lg border border-input bg-background px-3 text-base text-foreground shadow-xs transition
+      placeholder:text-muted-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/30;
+  }
+  textarea, input[type="text"], input[type="email"], input[type="password"], select { @apply min-h-11 py-2; }
+  textarea { @apply min-h-28 resize-y; }
+  input[type="file"] { @apply py-2 text-sm file:mr-3 file:cursor-pointer file:rounded-md file:border-0 file:bg-secondary file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-secondary-foreground hover:file:bg-accent; }
+
+  /* button: default = primary; .secondary = outline (shadcn variants) */
+  button, .btn {
+    @apply inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-transparent bg-primary px-5 py-2
+      text-base font-medium text-primary-foreground no-underline shadow-xs transition duration-150
+      hover:bg-primary/90 hover:no-underline active:scale-[0.98] disabled:cursor-wait disabled:opacity-50 disabled:active:scale-100;
+  }
+  button.secondary { @apply border-input bg-background text-foreground shadow-xs hover:bg-accent hover:text-accent-foreground; }
+  .row { @apply mt-5 flex flex-wrap items-center gap-2; }
+
+  /* messages */
+  .notice { @apply my-3 rounded-lg border border-l-4 border-l-primary bg-muted px-4 py-3 text-sm text-foreground; animation: var(--rise); }
+  .status { @apply my-3 rounded-lg border border-primary/30 bg-primary/10 px-4 py-3 text-sm; animation: var(--rise); }
+  .error { @apply my-3 rounded-lg border border-destructive bg-destructive/10 px-4 py-3 text-sm text-foreground; animation: var(--rise); }
+  .emergency { @apply my-4 rounded-xl bg-destructive p-6 text-destructive-foreground shadow-lg; animation: var(--rise); }
+  .emergency h2 { @apply text-2xl; }
+  .emergency a.btn { @apply mt-3 min-h-12 bg-destructive-foreground px-6 text-lg font-semibold text-destructive hover:bg-destructive-foreground/90; }
+  .muted { @apply text-sm text-muted-foreground; }
+  .hint { @apply text-sm text-muted-foreground; }
+  #answer > .muted[role="status"] { @apply animate-pulse; } /* "Looking in your records..." */
+
+  /* doctor options and source chips */
+  .option { @apply grid gap-0.5; }
+  .option .when { @apply font-semibold; }
+  .chips { @apply mt-3 flex list-none flex-wrap gap-2 p-0; }
+  .chips li { @apply rounded-full border border-primary/30 bg-primary/10 px-3 py-0.5 text-xs font-medium text-primary; }
+
+  /* login box and account form */
+  #auth-form .row { @apply mt-6; }
+  #name-row { @apply mt-4; }
+
+  /* front desk */
+  #tickets, #bookings { @apply mt-8; }
+  .ticket { @apply border-l-4; }
+  .ticket-emergency { @apply border-l-destructive; }
+  .ticket-front_desk { @apply border-l-primary; }
+  .booking { @apply grid gap-1; }
+  .booking .row { @apply mt-3; }
+  .status-cancelled { @apply opacity-60; }
+  /* the queue re-renders every 10 s: entrance animation there would flicker */
+  #tickets .card, #bookings .card { animation: none; }
+
+  /* theme toggle (added by theme.js) */
+  .theme-toggle { @apply min-h-10 min-w-10 border-transparent bg-transparent p-0 text-muted-foreground shadow-none hover:bg-accent hover:text-accent-foreground; }
+  .theme-toggle svg { @apply size-5; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
