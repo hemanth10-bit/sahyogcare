@@ -6,7 +6,7 @@ Rules: show the playback, do not narrate over it. Say the one-line caption for e
 
 | Time | Step | Do | Say (one line) | Must be visible |
 |---|---|---|---|---|
-| 0:00 | Frame | Home page | "Fictional hospital, synthetic data, not medical advice." | The demo banner |
+| 0:00 | Frame | Home page | "Fictional hospital, synthetic data, not medical advice." | The page footer |
 | 0:20 | 1. Booking | Find my doctor. Type: "I have an itchy red rash on both forearms for two weeks." | "No diagnosis, just who can help." | Three doctor cards with times |
 | 1:10 | | Choose a time, confirm | "One tap, one booking; a double tap cannot book twice." | Confirmation with reference |
 | 1:50 | 2. Cited answer | My records. Upload Priya's lab PDF, watch the status chip | "Queued, reading, ready." | Status chips |

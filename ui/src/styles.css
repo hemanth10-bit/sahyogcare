@@ -119,8 +119,6 @@
   nav { @apply flex items-center gap-1; }
   nav a, nav span { @apply rounded-md px-3 py-2 text-sm font-medium text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-accent-foreground; }
   main { @apply mx-auto max-w-2xl px-4 pb-8; }
-  .banner { @apply mx-auto mt-4 rounded-lg border bg-muted px-4 py-2 text-sm text-muted-foreground; width: min(100% - 2rem, 40rem); }
-  .banner strong { @apply font-semibold text-foreground; }
   footer { @apply mx-auto mt-10 border-t py-6 text-center text-sm; width: min(100% - 2rem, 40rem); }
   .lead { @apply mb-6 text-lg text-muted-foreground; }
 

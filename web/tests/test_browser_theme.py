@@ -93,3 +93,31 @@ def test_no_sideways_scroll_on_a_small_phone(browser, site, name):
         "document.documentElement.scrollWidth <= document.documentElement.clientWidth"
     )
     context.close()
+
+
+@pytest.mark.parametrize(
+    "name", ["index.html", "find-doctor.html", "my-records.html", "front-desk.html"]
+)
+def test_there_is_no_demo_banner_on_any_page(browser, site, name):
+    context = browser.new_context()
+    page = context.new_page()
+    page.goto(f"{site}/{name}")
+    expect(page.get_by_text("Synthetic demo data, not medical advice.")).to_have_count(
+        0
+    )
+    expect(page.locator(".banner")).to_have_count(0)
+    expect(
+        page.get_by_text("All people and data are synthetic")
+    ).to_be_visible()  # the footer disclaimer stays
+    context.close()
+
+
+@pytest.mark.parametrize("name", ["index.html", "find-doctor.html", "my-records.html"])
+def test_mock_mode_is_still_labelled_but_normal_mode_is_not(browser, site, name):
+    context = browser.new_context()
+    page = context.new_page()
+    page.goto(f"{site}/{name}?mock=1")
+    expect(page.get_by_text("Canned demo responses")).to_be_visible()
+    page.goto(f"{site}/{name}?mock=0")
+    expect(page.get_by_text("Canned demo responses")).to_be_hidden()
+    context.close()
