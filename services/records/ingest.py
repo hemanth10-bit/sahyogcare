@@ -67,6 +67,28 @@ def _existing(
     return (str(row[0]), row[1]) if row else None
 
 
+STALE_AFTER = "2 minutes"  # a healthy ingest takes seconds; a function timeout leaves the job 'processing' for good
+
+
+def _revive_if_stuck(c, found: tuple[str, str]) -> tuple[str, str]:
+    """Put a job that never finished back in the queue so a retry reprocesses it.
+
+    The upload route only schedules work for 'queued', so without this a re-upload of a file whose
+    first attempt was killed (Vercel timeout) would return the dead job and poll forever. Jobs that
+    are merely slow are left alone, so two workers never race on one document.
+    """
+    doc_id, status = found
+    if status not in ("queued", "processing"):
+        return found
+    revived = c.execute(
+        "update ingest_job set status = 'queued', updated_at = now() where doc_id = %s"
+        f" and status in ('queued', 'processing') and updated_at < now() - interval '{STALE_AFTER}'"
+        " and payload is not null returning 1",
+        (doc_id,),
+    ).fetchone()
+    return (doc_id, "queued") if revived else found
+
+
 def find_duplicate(auth: AuthContext, data: bytes) -> bool:
     """True when this patient already has a live copy of these exact bytes."""
     with deps.patient_scoped_conn(auth.patient_id) as c:
@@ -123,7 +145,7 @@ def enqueue(
     try:
         with deps.patient_scoped_conn(auth.patient_id) as c:
             if found := _existing(c, auth.patient_id, idempotency_key, digest):
-                return found
+                return _revive_if_stuck(c, found)
             doc_id = c.execute(
                 "insert into document (patient_id, type, uri, synthetic) values (%s, 'report', %s, true) returning doc_id",
                 (auth.patient_id, f"upload:{filename}"),
@@ -147,8 +169,8 @@ def enqueue(
         # half-inserted document) rolled back, so return the winner
         with deps.patient_scoped_conn(auth.patient_id) as c:
             found = _existing(c, auth.patient_id, idempotency_key, digest)
-        if found:
-            return found
+            if found:
+                return _revive_if_stuck(c, found)
         raise
 
 

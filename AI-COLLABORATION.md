@@ -140,3 +140,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** forcing Vercel to use `api/requirements.txt` (no supported switch found; pyproject wins); removing the packages outright (they are planned features)
 - **Agent was wrong about:** called the deploy fine after a health check although DEPLOY.md itself listed "confirm Vercel installs from requirements.txt, not pyproject" as unverified; the upload-time budget was never exercised on a cold instance; set `maxDuration` 10 s from an assumption about the Hobby limit rather than checking
 - **Evals / tests added:** none new (suite run on the slimmer environment is the check that nothing needed the moved packages); cold-start time measured on the deployed site
+
+### Stuck ingest jobs after a function timeout
+- **PR / change:** `services/records/ingest.py`, `test_upload_rules.py`
+- **Agent proposed:** revive a job idle for 2 minutes when the same file is re-uploaded; leave recent ones alone
+- **Accepted:** pending human review
+- **Rejected, and why:** a background sweeper (nothing to run it on Vercel Hobby without cron); reprocessing any `processing` job immediately (two workers on one document)
+- **Agent was wrong about:** shipped the duplicate rule and the 10 s limit without asking what happens to a job killed mid-ingest; the combination meant a retry returned the dead job. Found by reading the user's database state after their screenshot, not by a test
+- **Evals / tests added:** 3 tests (2 failed before the fix; the third guards against racing a healthy worker)

@@ -125,3 +125,47 @@ def test_answer_with_ids_reaches_the_patient_without_them(patients):
     r = ask(AuthContext.for_patient(a), "What was my HbA1c?")
     assert not r.refused and r.citations  # still cited, in the structured field
     assert not re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-", r.answer)
+
+
+def _age_job(admin_conn, doc_id, minutes, status="processing"):
+    admin_conn.execute(
+        "update ingest_job set status=%s, updated_at = now() - make_interval(mins => %s) where doc_id=%s",
+        (status, minutes, doc_id),
+    )
+
+
+def test_a_job_stuck_in_processing_is_revived_by_a_retry(patients, admin_conn):
+    # a Vercel timeout kills the worker mid-ingest and leaves the job 'processing' forever; the page then
+    # re-uploads the same file, which the duplicate rule must not answer with the dead job
+    a, _ = patients
+    auth = AuthContext.for_patient(a)
+    pdf = make_pdf(LAB_A)
+    doc, _ = ingest.enqueue(auth, "x.pdf", pdf, "k1", "t")
+    _age_job(admin_conn, doc, minutes=10)
+    again, status = ingest.enqueue(auth, "x.pdf", pdf, "k2", "t")
+    assert (
+        again == doc and status == "queued"
+    )  # same document, queued again so the route reprocesses it
+    assert ingest.process(doc, a) == "ready"
+
+
+def test_a_job_still_being_processed_is_left_alone(patients, admin_conn):
+    a, _ = patients
+    auth = AuthContext.for_patient(a)
+    pdf = make_pdf(LAB_A)
+    doc, _ = ingest.enqueue(auth, "x.pdf", pdf, "k1", "t")
+    _age_job(
+        admin_conn, doc, minutes=0
+    )  # just started: do not start a second worker on it
+    again, status = ingest.enqueue(auth, "x.pdf", pdf, "k2", "t")
+    assert again == doc and status == "processing"
+
+
+def test_a_stuck_job_is_also_revived_by_the_same_idempotency_key(patients, admin_conn):
+    a, _ = patients
+    auth = AuthContext.for_patient(a)
+    pdf = make_pdf(LAB_A)
+    doc, _ = ingest.enqueue(auth, "x.pdf", pdf, "same", "t")
+    _age_job(admin_conn, doc, minutes=10)
+    again, status = ingest.enqueue(auth, "x.pdf", pdf, "same", "t")
+    assert again == doc and status == "queued"
