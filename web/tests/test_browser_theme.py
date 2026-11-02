@@ -121,3 +121,25 @@ def test_mock_mode_is_still_labelled_but_normal_mode_is_not(browser, site, name)
     page.goto(f"{site}/{name}?mock=0")
     expect(page.get_by_text("Canned demo responses")).to_be_hidden()
     context.close()
+
+
+@pytest.mark.parametrize("name", ["index.html", "find-doctor.html", "my-records.html"])
+def test_admin_login_button_is_in_the_header_of_every_patient_page(browser, site, name):
+    context = browser.new_context()
+    page = context.new_page()
+    page.goto(f"{site}/{name}")
+    link = page.locator("header.site").get_by_role("link", name="Admin Login")
+    expect(link).to_be_visible()
+    assert link.get_attribute("href").startswith("front-desk.html")
+    context.close()
+
+
+def test_the_staff_page_links_back_to_the_patient_portal_and_has_no_admin_login(
+    browser, site
+):
+    context = browser.new_context()
+    page = context.new_page()
+    page.goto(f"{site}/front-desk.html")
+    expect(page.get_by_role("link", name="Patient portal")).to_be_visible()
+    expect(page.get_by_role("link", name="Admin Login")).to_have_count(0)
+    context.close()

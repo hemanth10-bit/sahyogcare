@@ -105,7 +105,10 @@ const Sahyog = (() => {
 
   // ---- shared chrome: banner, nav, login ----
   function chrome() {
-    const suffix = mock ? "?mock=1" : "";
+    const keep = new URLSearchParams(); // carry the test switches across page links
+    if (mock) keep.set("mock", "1");
+    if (qs.get("api")) keep.set("api", qs.get("api"));
+    const suffix = keep.toString() ? "?" + keep : "";
     document.querySelectorAll("a[data-local]").forEach((a) => { a.href = a.getAttribute("data-local") + suffix; });
     const m = $("mock-flag");
     if (m) m.hidden = !mock;
@@ -175,17 +178,19 @@ const Sahyog = (() => {
 
   function initAccountLogin(box, onReady) {
     let mode = "login";
+    const staffPage = document.body.dataset.page === "desk"; // staff accounts are made by an admin, not by sign-up
     const email = el("input", { id: "email", type: "email", autocomplete: "email" });
     const password = el("input", { id: "password", type: "password", autocomplete: "current-password" });
     const fullname = el("input", { id: "fullname", type: "text", autocomplete: "name" });
     const nameRow = el("div", { id: "name-row" }, el("label", { for: "fullname" }, "Your name"), fullname);
     const submit = el("button", { type: "submit", id: "signin-btn" }, "Log in");
     const toggle = el("button", { type: "button", class: "secondary", id: "toggle-mode" }, "Create an account");
-    const heading = el("h2", { id: "lh" }, "Log in");
+    const heading = el("h2", { id: "lh" }, staffPage ? "Staff log in" : "Log in");
+    toggle.hidden = staffPage;
     const msg = el("div", { id: "login-error" });
     const setMode = (m) => {
       mode = m;
-      heading.textContent = m === "login" ? "Log in" : "Create your account";
+      heading.textContent = m === "login" ? (staffPage ? "Staff log in" : "Log in") : "Create your account";
       submit.textContent = m === "login" ? "Log in" : "Create account";
       toggle.textContent = m === "login" ? "Create an account" : "I already have an account";
       password.setAttribute("autocomplete", m === "login" ? "current-password" : "new-password");
@@ -194,7 +199,7 @@ const Sahyog = (() => {
     const form = el("form", { id: "auth-form", novalidate: "" },
       el("label", { for: "email" }, "Email"), email, el("label", { for: "password" }, "Password"), password, nameRow,
       el("div", { class: "row" }, submit, toggle));
-    const showForm = () => { clear(box).append(heading, form, msg, el("p", { class: "hint" }, "Demo hospital: please use synthetic reports only, never real medical records.")); box.hidden = false; };
+    const showForm = () => { clear(box).append(heading, form, msg, el("p", { class: "hint" }, staffPage ? "Staff accounts are created by an administrator. Patients: use the patient portal." : "Demo hospital: please use synthetic reports only, never real medical records.")); box.hidden = false; };
     async function signedIn() {
       const me = await api("/me");
       state.name = me.name || ""; safeSet("name", state.name);

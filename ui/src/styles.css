@@ -118,6 +118,8 @@
   header.site a.brand { @apply mr-auto text-base font-semibold tracking-tight text-foreground no-underline; }
   nav { @apply flex items-center gap-1; }
   nav a, nav span { @apply rounded-md px-3 py-2 text-sm font-medium text-muted-foreground no-underline transition-colors hover:bg-accent hover:text-accent-foreground; }
+  nav a.admin-link { @apply ml-1 border border-input bg-background text-foreground hover:bg-accent hover:text-accent-foreground; }
+  nav span { @apply text-foreground; }
   main { @apply mx-auto max-w-2xl px-4 pb-8; }
   footer { @apply mx-auto mt-10 border-t py-6 text-center text-sm; width: min(100% - 2rem, 40rem); }
   .lead { @apply mb-6 text-lg text-muted-foreground; }

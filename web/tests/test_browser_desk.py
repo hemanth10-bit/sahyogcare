@@ -6,6 +6,7 @@ app_metadata, as an admin would set it), and the API verifies tokens against the
 from __future__ import annotations
 
 import os
+import re
 import uuid
 
 import psycopg
@@ -117,7 +118,10 @@ def test_move_a_booking_to_another_time(page, site, db):
     (_, _), (b, _) = patients(db)
     before = make_booking(db, b).slot_id
     sign_in(page, site, staff(site))
-    page.get_by_role("button", name="Move to another time").click()
+    with page.expect_response(lambda r: "/alternatives" in r.url):
+        page.get_by_role("button", name="Move to another time").click()
+    # the choices replace Cancel / Move once they have loaded; only then is the first button a time
+    expect(page.get_by_role("button", name="Cancel booking")).to_have_count(0)
     with page.expect_response(lambda r: "/reassign" in r.url) as moved:
         page.locator(
             ".booking .row button.secondary"
@@ -172,3 +176,50 @@ def test_a_patients_red_flag_reaches_the_desk_without_what_they_typed(
         and "chest pain" not in page.locator("#tickets").inner_text().lower()
     )
     patient_page.context.close()
+
+
+def test_admin_login_button_leads_from_the_home_page_to_the_staff_dashboard(
+    page, site, db
+):
+    from services.scheduling.repo import PgRepo
+
+    (a, a_name), _ = patients(db)
+    PgRepo().create_desk_ticket(
+        kind="front_desk",
+        patient_id=str(a),
+        reason="low_confidence",
+        session_id="x1",
+        trace_id="t",
+    )
+    email = staff(site)
+    fake_supabase(page, site)
+    page.goto(f"{site.url}/index.html?api={site.url}")
+    page.get_by_role("link", name="Admin Login").click()
+    expect(page).to_have_url(re.compile(r"/front-desk\.html"))
+    expect(page.get_by_role("heading", name="Staff log in")).to_be_visible()
+    expect(page.locator("#patient")).to_have_count(
+        0
+    )  # not the patient portal's sign-in
+    expect(
+        page.locator("#toggle-mode")
+    ).to_be_hidden()  # staff accounts are not made by sign-up
+    expect(page.get_by_text("created by an administrator")).to_be_visible()
+    expect(page.locator("#app")).to_be_hidden()  # nothing before signing in
+    page.fill("#email", email)
+    page.fill("#password", "a-long-test-password")
+    page.click("#signin-btn")
+    expect(page.get_by_role("heading", name="Needs a person (1)")).to_be_visible()
+    expect(page.locator(".ticket")).to_contain_text(a_name)
+
+
+def test_a_patient_who_uses_admin_login_still_gets_no_dashboard(page, site, db):
+    add_account(site, "asha@example.test", "Asha Patel")  # no staff role
+    fake_supabase(page, site)
+    page.goto(f"{site.url}/index.html?api={site.url}")
+    page.get_by_role("link", name="Admin Login").click()
+    page.fill("#email", "asha@example.test")
+    page.fill("#password", "a-long-test-password")
+    page.click("#signin-btn")
+    expect(page.locator("#role-notice")).to_contain_text("not front desk staff")
+    expect(page.locator("#app")).to_be_hidden()
+    expect(page.locator(".ticket, .booking")).to_have_count(0)

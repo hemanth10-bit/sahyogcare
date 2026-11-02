@@ -63,3 +63,5 @@ Staff accounts are ordinary Supabase users with `app_metadata.role = 'front_desk
    `update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"front_desk"}'::jsonb where email = 'staff@example.com';`
 3. They open `/front-desk.html` and sign in again (or wait up to a minute for the cached check). Never set the role through `raw_user_meta_data`; the API ignores it on purpose.
 4. To remove access: set the role to null the same way. Migration `0009_desk_ticket.sql` adds the `desk_ticket` table.
+
+Staff reach the dashboard from the **Admin Login** button in the header of every patient page (it opens `/front-desk.html`, a login-only form: no sign-up there, because staff accounts are made by an admin). Signing in with an account that does not have the role shows "This account is not front desk staff." and no data.

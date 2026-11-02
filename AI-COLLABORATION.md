@@ -164,3 +164,11 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** porting to React/Vite to use real shadcn components (would rewrite the fetch and auth code the request forbids touching); a root `package.json` (Vercel would try to run a Node build for a Python deploy); Tailwind scanning `app.js` (stray utilities from ordinary words); Google Fonts (extra request on poor networks)
 - **Agent was wrong about:** (1) forgot that Tailwind v4 borders default to `currentColor`, so every border rendered near-black until I looked at the screenshots; (2) banner and footer used a different width from the content column so their edges did not line up; (3) the first dark-mode toggle did nothing when storage is blocked (it re-read the empty store), found only by the new test; (4) I judged the light input border fine by eye; the computed check showed 1.4:1 against a 3:1 requirement; (5) my own earlier login code prints "null" beside Log out and no test or screenshot caught it until this review
 - **Evals / tests added:** 8 browser tests (system dark mode, toggle and persistence, blocked storage, reduced motion, no sideways scroll on 4 pages at 320 px)
+
+### Admin Login button
+- **PR / change:** `web/{index,find-doctor,my-records,front-desk}.html`, `web/app.js` (nav query switches; staff form is login-only), `ui/src/styles.css`, browser tests
+- **Agent proposed:** a header link that opens the existing staff sign-in, not a shortcut past it; no sign-up on the staff page
+- **Accepted:** pending human review
+- **Rejected, and why:** a button that goes straight to the dashboard without signing in (would expose patient names and phone numbers to anyone); a separate admin password or backdoor route (a second auth path to keep safe)
+- **Agent was wrong about:** called `test_move_a_booking_to_another_time` stable after three passing runs; it was racing the alternatives request and failed on the next run, found only because this change added tests that ran it again
+- **Evals / tests added:** 5 browser tests (button on each patient page, staff page links back, full path home to Admin Login to dashboard, no sign-up form on the staff page, a patient account still refused)
