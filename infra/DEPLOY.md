@@ -1,9 +1,11 @@
 # Deploy notes (ADR-15: Vercel + Supabase)
 
 ## Status (2026-11-02)
-- Supabase project `sahyog-care-companion` (ref `qegbxamivrzwvijqlzyw`, ap-south-1 Mumbai) exists. Migrations 0001 to 0003 are applied and recorded in `schema_migration`, so `data/migrate.py` will not re-run them. Seed data is **not** loaded yet (needs the connection string in `.env`).
+- Supabase project `sahyog-care-companion` (ref `qegbxamivrzwvijqlzyw`, ap-south-1 Mumbai) exists. Migrations 0001 to 0005 are applied and recorded in `schema_migration`, so `data/migrate.py` will not re-run them. Seed data is loaded (18 specialties, 3 clinics, 58 doctors, 3,480 slots, 10 patients; report PDFs are ingested by the eval/uploads, not seeded). `python -m evals.run --inproc --set all` passed against it (W1 30/30, W2 16/16, recall 100%, leaks 0, offline LLM).
+- 0005 was needed because Supabase's `postgres` login had `sahyog_app` membership with `set_option=false`, so `set local role sahyog_app` was refused; without it every scoped request fails.
+- The direct host (`db.<ref>.supabase.co`) is IPv6-only and refused from an IPv4 network; use the pooler. Session mode (5432) for seeding and the LangGraph checkpointer; transaction mode (6543) for Vercel.
 - 0003 revokes the default `anon`/`authenticated` grants and enables RLS on every table (Supabase otherwise exposes `public` tables over its REST API). Advisor leaves one warning: `vector` is installed in `public`; moving it would break the `::vector` casts, so it stays.
-- Vercel: not linked or deployed yet.
+- Vercel: not linked or deployed yet. `.env` holds `SUPABASE_DIRECT_URL` / `SUPABASE_POOLER_URL`; keep `DATABASE_URL` local because tests create and drop databases with it.
 
 Everything below is manual unless stated above.
 
