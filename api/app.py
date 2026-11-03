@@ -1,6 +1,7 @@
 """FastAPI app. Lane routers are mounted when their packages exist so the app boots before lanes merge."""
 
 import logging
+import mimetypes
 import os
 import pathlib
 import uuid
@@ -56,6 +57,9 @@ def _mount_lanes(app: FastAPI) -> list[str]:
 
 
 def create_app() -> FastAPI:
+    # Vercel's Python runtime ships an older MIME table without WebP, so the photos were served as
+    # application/octet-stream. Register it explicitly (idempotent) before StaticFiles looks types up.
+    mimetypes.add_type("image/webp", ".webp")
     app = FastAPI(title="Sahyog Care Companion", docs_url="/docs")
     install_handlers(app)
 
