@@ -212,3 +212,10 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** shipping the PNG (1.5 MB on a slow-network site); asking for a separate dark image (a filter was enough); judging legibility from a screenshot
 - **Agent was wrong about:** (1) the first wash was so heavy the photo was barely visible, and the band ended in a hard edge; (2) the screenshot looked fine but the grey subtitle measured 3.2:1 over the photo, below the 4.5:1 the design spec requires; (3) my first contrast test was wrong twice over: it read text colours after hiding earlier text, and it parsed `oklch()` colours as digits, so its first numbers were meaningless (light passed for the wrong reason, dark failed for the wrong reason); the fixed test reads colours first and converts them with a canvas
 - **Evals / tests added:** photo files small and WebP; the right photo for desktop and phone; text contrast over the photo in light and dark at 1280 and 390 px
+
+## Patient "My appointments" page
+- **Agent proposed:** a read-only `GET /appointments` scoped to the token's patient in SQL, split into upcoming and past, returning no ids; a new page linked from every patient nav and from the booking confirmation
+- **Accepted:** pending human review
+- **Rejected, and why:** letting the patient cancel or move from this page (the front desk owns overrides, ADR-17, and the user asked only to display them); returning the appointment id (nothing on the page needs it); new CSS (existing card classes were enough, so no Node rebuild)
+- **Agent was wrong about:** (1) built the new page by slicing the profile page's HTML with offsets taken before a title replacement, which cut the notice and lead text mid-word; found by reading the output, fixed by hand; (2) added the router import out of order, which ruff caught
+- **Evals / tests added:** API: sign-in required, staff refused, a new patient sees none, own booking with only five fields, another patient's booking never shown (fails with the patient filter removed), cancelled and passed bookings under past; browser: own vs another patient, cancelled moves to past, nav link on every patient page

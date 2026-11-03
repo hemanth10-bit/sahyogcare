@@ -13,6 +13,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from api.appointments import build_appointments_router
 from api.auth import auth_mode, get_identity, get_patient_id, get_staff, issue_token
 from api.errors import ApiError, install_handlers
 from api.profile import build_profile_router
@@ -125,6 +126,7 @@ def create_app() -> FastAPI:
         return {"name": prof["name"], "role": "patient", "profile_complete": prof["complete"]}
 
     app.include_router(build_profile_router(get_patient_id))
+    app.include_router(build_appointments_router(get_patient_id))
 
     @app.get("/demo/patients")
     def demo_patients():

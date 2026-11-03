@@ -64,6 +64,9 @@ All routes need a Supabase token whose `app_metadata.role` is `front_desk`: 401 
 - `GET /profile -> {"name", "phone", "dob": "YYYY-MM-DD"|null, "address", "emergency_contact_name", "emergency_contact_phone", "complete": bool}`.
 - `PUT /profile {"phone"?, "dob"?, "address"?, "emergency_contact_name"?, "emergency_contact_phone"?}` replaces all five fields (blank or missing clears one). Needs `Idempotency-Key`. Phones are stored as E.164 (`+919876543210`). 422 with a plain message for a bad number, an impossible date, an address over 300 characters, or an emergency contact with only a name or only a number.
 - Sign-up sends `phone` in the Supabase user metadata; it only seeds the patient row.
+
+## My appointments (patient token only; staff get 403)
+- `GET /appointments -> {"upcoming": [A], "past": [A]}` where `A = {"status": "booked"|"cancelled"|"attended"|"no_show", "start": ISO, "doctor", "specialty", "clinic"}`. Scope is the token's patient id, applied in SQL. `upcoming` = still booked and not yet started (soonest first); `past` = everything else, newest first, at most 20. No ids or keys are returned. Read-only: cancelling or moving is done by the front desk.
 - `GET /desk/queue` tickets now carry `patient.phone` (or null) and, for `kind == "emergency"` only, `emergency_contact: {name, phone} | null`. The queue list never carries address or date of birth; they come only from the details route below.
 
 - `GET /desk/patients/{patient_id}` (staff only) `-> {"patient_id", "name", "phone", "dob", "age", "address", "emergency_contact": {name, phone} | null}`: everything the patient entered about themselves, nothing from reports, symptoms or chat. Only for a patient in the queue (an open escalation, or a booking in the queue window); anyone else is 404. Each successful call writes an `audit_event` (`desk_view_patient_details`, record `patient:<id>`). Missing values are null.

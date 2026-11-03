@@ -57,6 +57,11 @@ const Sahyog = (() => {
       const blank = { name: "Priya (demo)", phone: null, dob: null, address: null, emergency_contact_name: null, emergency_contact_phone: null };
       return opts.method === "PUT" ? { ...blank, ...body, complete: false } : { ...blank, complete: false };
     }
+    if (path === "/appointments") {
+      const day = (n, h) => new Date(Date.now() + n * 864e5 + h * 36e5).toISOString();
+      return { upcoming: [{ status: "booked", start: day(2, 1), doctor: "Dr. Meera Iyer", specialty: "General medicine", clinic: "Sahyog Clinic, Pune" }],
+        past: [{ status: "cancelled", start: day(-3, 0), doctor: "Dr. Arun Kulkarni", specialty: "Orthopedics", clinic: "Sahyog Clinic, Pune" }] };
+    }
     if (path === "/w1/triage") {
       if (RED.test(body.text)) return { status: "red_flag", message: T.emergencyNote };
       const n = (mockTurns[body.session_id] = (mockTurns[body.session_id] || 0) + 1);
@@ -344,7 +349,8 @@ const Sahyog = (() => {
         try {
           const b = await post("/w1/choose", { session_id: sid, slot_id: o.slot_id, idempotency_key: key });
           clear(out).append(el("section", { class: "status", role: "status" }, el("h2", {}, T.booked),
-            el("p", {}, `${b.doctor}, ${when(b.start)}.`), el("p", { class: "muted" }, "Booking reference: " + b.booking_id)));
+            el("p", {}, `${b.doctor}, ${when(b.start)}.`), el("p", { class: "muted" }, "Booking reference: " + b.booking_id),
+            el("p", {}, el("a", { href: "my-appointments.html" + linkSuffix }, "See all my appointments"))));
         } catch (e) { showError(err, e); yes.disabled = false; }
       });
       back.addEventListener("click", () => send(lastText));
@@ -402,6 +408,29 @@ const Sahyog = (() => {
         }
       } catch (e) { clear(out); showError(err, e); }
     });
+  }
+
+  // ---- My appointments: read-only list for the signed-in patient ----
+  function initAppointments() {
+    const err = $("error");
+    const LABEL = { booked: "Booked", cancelled: "Cancelled", attended: "Attended", no_show: "Missed" };
+    const card = (a) => el("section", { class: "card booking status-" + a.status },
+      el("strong", {}, `${when(a.start)} - ${a.doctor}`), el("span", {}, `${a.specialty} - ${a.clinic}`),
+      el("span", { class: "muted" }, LABEL[a.status] || a.status));
+    const fill = (id, items, none) => {
+      const box = clear($(id));
+      if (items.length) items.forEach((a) => box.append(card(a)));
+      else box.append(el("p", { class: "muted" }, none));
+    };
+    async function start() {
+      try {
+        const r = await api("/appointments");
+        fill("upcoming-list", r.upcoming, "You have no upcoming appointments. Use Find my doctor to book one.");
+        fill("past-list", r.past, "Nothing here yet.");
+        clear(err);
+      } catch (e) { showError(err, e); }
+    }
+    return { start };
   }
 
   // ---- My profile: mobile number, date of birth, address, emergency contact ----
@@ -610,6 +639,7 @@ const Sahyog = (() => {
     const page = document.body.dataset.page;
     if (page === "find") { initLogin(); initFindDoctor(); }
     if (page === "records") { initLogin(); initRecords(); }
+    if (page === "appointments") initLogin(initAppointments().start);
     if (page === "profile") initLogin(initProfile().start);
     if (page === "desk") initLogin(initDesk().start);
   });
