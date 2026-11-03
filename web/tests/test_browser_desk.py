@@ -229,3 +229,25 @@ def test_a_patient_who_uses_admin_login_still_gets_no_dashboard(page, site, db):
     expect(page.locator("#role-notice")).to_contain_text("not front desk staff")
     expect(page.locator("#app")).to_be_hidden()
     expect(page.locator(".ticket, .booking")).to_have_count(0)
+
+
+def test_hovering_an_emergency_card_keeps_its_red_edge(page, site, db):
+    from services.scheduling.repo import PgRepo
+
+    (a, _), _ = patients(db)
+    PgRepo().create_desk_ticket(
+        kind="emergency",
+        patient_id=str(a),
+        reason="chest_pain",
+        session_id=uuid.uuid4().hex,
+        trace_id="t",
+    )
+    sign_in(page, site, staff(site))
+    card = page.locator(".ticket-emergency")
+    expect(card).to_be_visible()
+    page.mouse.move(0, 0)
+    edge = lambda: card.evaluate("el => getComputedStyle(el).borderLeftColor")
+    before = edge()
+    card.hover()
+    page.wait_for_timeout(300)  # past the colour transition
+    assert edge() == before, "hover repainted the emergency edge"
