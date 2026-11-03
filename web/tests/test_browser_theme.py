@@ -202,3 +202,116 @@ def test_the_removed_intro_texts_stay_removed(browser, site):
         0
     )
     context.close()
+
+
+# ---- the lobby photo behind the home page cards ----
+
+HERO_TEXT = [
+    "main.hero h1",
+    "main.hero .lead",
+    ".home-links a.card strong",
+    ".home-links a.card",
+]
+
+
+def test_the_photo_files_are_small_webp():
+    import pathlib
+
+    web = pathlib.Path(__file__).resolve().parents[1]
+    for name, limit in (("lobby.webp", 60_000), ("lobby-sm.webp", 30_000)):
+        data = (web / name).read_bytes()
+        assert data[:4] == b"RIFF" and data[8:12] == b"WEBP", f"{name} is not WebP"
+        assert len(data) < limit, (
+            f"{name} is {len(data)} bytes; regenerate with ui/tools/make_lobby.py"
+        )
+
+
+@pytest.mark.parametrize(
+    "width,expected", [(1280, "lobby.webp"), (390, "lobby-sm.webp")]
+)
+def test_the_right_photo_loads_for_the_screen_size(browser, site, width, expected):
+    context = browser.new_context(viewport={"width": width, "height": 800})
+    page = context.new_page()
+    page.goto(f"{site}/index.html")
+    image = page.evaluate(
+        "getComputedStyle(document.querySelector('main.hero'), '::before').backgroundImage"
+    )
+    assert expected in image
+    served = page.request.get(f"{site}/{expected}")
+    assert served.status == 200 and served.headers["content-type"] == "image/webp"
+    context.close()
+
+
+def _luminance(rgb):
+    def lin(v):
+        v /= 255
+        return v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (lin(v) for v in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+TEXT_RGB = """selectors => selectors.map(s => {
+  const color = getComputedStyle(document.querySelector(s)).color;   // may be oklch(): let the canvas convert it
+  const cv = document.createElement('canvas'); cv.width = cv.height = 1;
+  const ctx = cv.getContext('2d'); ctx.fillStyle = color; ctx.fillRect(0, 0, 1, 1);
+  return Array.from(ctx.getImageData(0, 0, 1, 1).data).slice(0, 3);
+})"""
+
+
+def _worst_contrasts(page, selectors):
+    """Contrast of each element's text against the real pixels behind it (photo, wash, card): read every text
+    colour first, hide all glyphs once, photograph each element's box, and compare with the worst pixel."""
+    import io
+
+    from PIL import Image
+
+    colours = page.evaluate(TEXT_RGB, selectors)
+    page.add_style_tag(content="main.hero * { color: transparent !important; }")
+    out = {}
+    for selector, rgb in zip(selectors, colours, strict=True):
+        shot = page.locator(selector).first.screenshot()
+        image = Image.open(io.BytesIO(shot)).convert("RGB")
+        raw = (
+            image.get_flattened_data()
+            if hasattr(image, "get_flattened_data")
+            else image.getdata()
+        )  # Pillow 13 renamed it
+        pixels = sorted(_luminance(p) for p in raw)
+        low, high = (
+            pixels[int(len(pixels) * 0.03)],
+            pixels[int(len(pixels) * 0.97)],
+        )  # ignore borders and antialiasing
+        lt = _luminance(rgb)
+        out[selector] = (
+            (low + 0.05) / (lt + 0.05)
+            if lt < low
+            else (lt + 0.05) / (high + 0.05)
+            if lt > high
+            else 1.0
+        )
+    return out
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("width", [1280, 390])
+def test_text_over_the_photo_meets_contrast_in_both_themes(
+    browser, site, scheme, width
+):
+    context = browser.new_context(
+        color_scheme=scheme, viewport={"width": width, "height": 900}
+    )
+    page = context.new_page()
+    page.goto(f"{site}/index.html")
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(700)  # past the entrance animations
+    results = _worst_contrasts(page, HERO_TEXT)
+    context.close()
+    print(
+        f"\n{scheme} {width}px worst contrast:",
+        {k.split()[-1]: round(v, 1) for k, v in results.items()},
+    )
+    for selector, ratio in results.items():
+        assert ratio >= 4.5, (
+            f"{selector} is {ratio:.2f}:1 over the photo in {scheme} mode at {width}px"
+        )
