@@ -26,6 +26,9 @@ const Sahyog = (() => {
   // Fictional demo patients; the real list comes from synthetic data. Ids match evals/sets/w2.jsonl placeholders.
   const PATIENTS = [["pt-001", "Priya (demo)"], ["pt-002", "Asha (demo)"]];
 
+  // Staff pages and the role each one needs (set by an admin in Supabase app_metadata, ADR-17 and ADR-20).
+  const STAFF = { desk: ["front_desk", "front desk", "front-desk.html"], doctor: ["doctor", "doctor", "doctor.html"], pharmacy: ["pharmacist", "pharmacy", "pharmacy.html"] };
+  const ROLE_PAGE = { front_desk: ["front desk", "front-desk.html"], doctor: ["doctor", "doctor.html"], pharmacist: ["pharmacy", "pharmacy.html"] };
   const $ = (id) => document.getElementById(id);
   const el = (tag, attrs = {}, ...kids) => {
     const n = document.createElement(tag);
@@ -57,6 +60,7 @@ const Sahyog = (() => {
       const blank = { name: "Priya (demo)", phone: null, dob: null, address: null, emergency_contact_name: null, emergency_contact_phone: null };
       return opts.method === "PUT" ? { ...blank, ...body, complete: false } : { ...blank, complete: false };
     }
+    if (path === "/visits") return { visits: [] };
     if (path === "/appointments") {
       const day = (n, h) => new Date(Date.now() + n * 864e5 + h * 36e5).toISOString();
       return { upcoming: [{ status: "booked", start: day(2, 1), doctor: "Dr. Meera Iyer", specialty: "General medicine", clinic: "Sahyog Clinic, Pune" }],
@@ -191,7 +195,7 @@ const Sahyog = (() => {
 
   function initAccountLogin(box, onReady) {
     let mode = "login";
-    const staffPage = document.body.dataset.page === "desk"; // staff accounts are made by an admin, not by sign-up
+    const staffPage = document.body.dataset.page in STAFF; // staff accounts are made by an admin, not by sign-up
     const email = el("input", { id: "email", type: "email", autocomplete: "email" });
     const password = el("input", { id: "password", type: "password", autocomplete: "current-password" });
     const fullname = el("input", { id: "fullname", type: "text", autocomplete: "name" });
@@ -226,10 +230,9 @@ const Sahyog = (() => {
         clearSession(); location.reload();
       });
       // Staff and patients use different pages; an account never gets the other side's screen.
-      const onDesk = document.body.dataset.page === "desk";
-      const staff = me.role === "front_desk";
-      const wrong = onDesk && !staff ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This account is not front desk staff.")
-        : !onDesk && staff ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This is a staff account. ", el("a", { href: "front-desk.html" }, "Open the front desk page.")) : null;
+      const need = STAFF[document.body.dataset.page];
+      const wrong = need && me.role !== need[0] ? el("p", { class: "notice", role: "alert", id: "role-notice" }, `This account is not ${need[1]} staff.`)
+        : !need && me.role !== "patient" ? el("p", { class: "notice", role: "alert", id: "role-notice" }, "This is a staff account. ", el("a", { href: ROLE_PAGE[me.role][1] }, `Open the ${ROLE_PAGE[me.role][0]} page.`)) : null;
       const page = document.body.dataset.page;
       const nudge = me.role === "patient" && me.profile_complete === false && page !== "profile"
         ? el("p", { class: "notice", id: "profile-nudge" }, "Your profile is incomplete. ", el("a", { href: "profile.html" + linkSuffix }, "Add your emergency contact, address and date of birth.")) : null;
@@ -273,8 +276,8 @@ const Sahyog = (() => {
   function initLogin(onReady) {
     const box = $("login");
     const needAccounts = () => clear(box).append(el("h2", {}, "Staff sign-in"),
-      el("p", { class: "notice", role: "alert" }, "The front desk needs real sign-in. Run the API with AUTH_MODE=supabase."));
-    if (document.body.dataset.page === "desk" && mock) { needAccounts(); return box; }
+      el("p", { class: "notice", role: "alert" }, "Staff pages need real sign-in. Run the API with AUTH_MODE=supabase."));
+    if (document.body.dataset.page in STAFF && mock) { needAccounts(); return box; }
     if (mock) return initStubLogin(box, onReady);
     box.hidden = true; // decide which form to show before showing any
     loadConfig().then(() => {
@@ -282,7 +285,7 @@ const Sahyog = (() => {
         clear(box).append(el("h2", {}, "Sign-in is not available yet"), el("p", { class: "notice", role: "alert" }, "This site has not been connected to its sign-in service. Please try again later."));
         box.hidden = false;
       } else if (cfg.auth_mode === "supabase") initAccountLogin(box, onReady);
-      else if (document.body.dataset.page === "desk") { box.hidden = false; needAccounts(); }
+      else if (document.body.dataset.page in STAFF) { box.hidden = false; needAccounts(); }
       else { box.hidden = false; initStubLogin(box, onReady); }
     });
     return box;
@@ -465,6 +468,168 @@ const Sahyog = (() => {
     return { start };
   }
 
+  // ---- Scribe (ADR-20): doctor note review, pharmacy lines, and the patient's own visit notes ----
+  const withKey = () => ({ "Idempotency-Key": crypto.randomUUID() });
+  const send = (path, obj) => api(path, { method: "POST", headers: withKey(), body: JSON.stringify(obj || {}) });
+  const STOCK = { in_stock: "In stock", low: "Low stock", out_of_stock: "Out of stock", unknown: "Stock unknown (the stock list is out of date)", not_in_formulary: "Not on the formulary" };
+  const stockText = (s) => !s ? "" : (STOCK[s.flag] || s.flag) + (s.qty != null ? ` (${s.qty}, as of ${when(s.as_of)})` : "");
+  const lines = (box) => box.value.split("\n").map((x) => x.trim()).filter(Boolean);
+  const medText = (m) => [m.molecule || m.said, m.dose, m.frequency, m.duration].filter(Boolean).join(", ");
+
+  function initDoctor() {
+    const err = $("error"), panel = $("encounter"), list = $("day-list"), drafts = $("drafts"), upd = $("updated");
+    let timer;
+    const failed = (e) => showError(err, e);
+    async function open(encounterId) {
+      try { render(await api("/scribe/encounters/" + encounterId)); clear(err); panel.scrollIntoView?.({ block: "start" }); } catch (e) { failed(e); }
+    }
+    async function openAppt(a) {
+      try { open(a.encounter_id || (await send("/scribe/encounters", { appt_id: a.appt_id })).encounter_id); } catch (e) { failed(e); }
+    }
+    function dayCard(a) {
+      const state = a.note_status === "signed" ? "Note signed" : a.note_status === "draft" ? "Draft in progress" : "No note yet";
+      const b = el("button", { type: "button", class: "secondary" }, a.note_status ? "Open note" : "Start note");
+      b.addEventListener("click", () => openAppt(a));
+      return el("section", { class: "card booking" }, el("strong", {}, `${when(a.start)} - ${a.patient}`), el("span", {}, a.clinic),
+        el("span", { class: "muted" }, state), el("div", { class: "row" }, b));
+    }
+    function render(v) {
+      clear(panel);
+      const n = v.note;
+      const head = el("h2", {}, `${v.patient} - ${when(v.start)}`);
+      if (!n || !n.soap) {
+        const t = el("textarea", { id: "transcript", placeholder: "Dictate or paste what you said in the consultation, for example: Fever for three days. Assessment: viral fever. Plan: paracetamol 500 milligram three times a day for five days." });
+        const go = el("button", { type: "submit", id: "make-draft" }, "Create draft");
+        const f = el("form", { class: "card" }, head, el("p", { class: "hint" }, "A draft is made from your words only. Nothing is saved as final until you sign it."), el("label", { for: "transcript" }, "Transcript"), t, el("div", { class: "row" }, go));
+        f.addEventListener("submit", async (ev) => { ev.preventDefault(); if (t.value.trim().length < 3) return; go.disabled = true; clear(err);
+          try { render(await send(`/scribe/encounters/${v.encounter_id}/transcript`, { text: t.value })); } catch (e) { failed(e); go.disabled = false; } });
+        panel.append(f); return;
+      }
+      const soap = n.soap, signed = n.status === "signed";
+      const card = el("section", { class: "card", id: "note-card" }, head,
+        el("p", { class: signed ? "status" : "hint", id: "note-state" }, signed ? `Signed, version ${n.version}, ${when(n.signed_at)}. Patients and the pharmacy can see it.` : `Draft, version ${n.version}. Only you can see it until you sign.`));
+      (soap.warnings || []).forEach((w) => card.append(el("p", { class: "notice", role: "status" }, w)));
+      const areas = {};
+      [["S", "Subjective"], ["O", "Objective"], ["A", "Assessment"], ["P", "Plan"], ["tests_ordered", "Tests ordered"]].forEach(([k, label]) => {
+        const ta = el("textarea", { id: "soap-" + k, ...(signed ? { readonly: "" } : {}) }); ta.value = (soap[k] || []).join("\n"); areas[k] = ta;
+        card.append(el("label", { for: "soap-" + k }, label), ta);
+      });
+      const medBox = el("div", { id: "med-lines" });
+      const rows = [];
+      const addMed = (m) => {
+        const inp = (id, label, val) => { const i = el("input", { type: "text", "aria-label": label, placeholder: label, ...(signed ? { readonly: "" } : {}) }); i.value = val || ""; return i; };
+        const f = { said: inp("s", "Doctor's words", m.said), molecule: inp("m", "Medicine (generic name)", m.molecule), dose: inp("d", "Dose", m.dose), frequency: inp("f", "How often", m.frequency), duration: inp("u", "For how long", m.duration) };
+        const rm = el("button", { type: "button", class: "secondary" }, "Remove");
+        const box = el("div", { class: "doctor med-line" },
+          el("strong", {}, m.molecule ? m.molecule : "[doctor to specify]"),
+          ...(m.molecule ? [] : [el("span", { class: "notice", role: "alert" }, "You said a class of medicine, not a medicine. Name it below or remove the line.")]),
+          f.molecule, f.said, f.dose, f.frequency, f.duration, el("span", { class: "muted" }, stockText(m.stock)), ...(signed ? [] : [rm]));
+        rm.addEventListener("click", () => { box.remove(); rows.splice(rows.indexOf(f), 1); });
+        rows.push(f); medBox.append(box);
+      };
+      soap.medicines.forEach(addMed);
+      card.append(el("h3", {}, "Medicines"), medBox);
+      const collect = () => ({ S: lines(areas.S), O: lines(areas.O), A: lines(areas.A), P: lines(areas.P), tests_ordered: lines(areas.tests_ordered),
+        medicines: rows.map((r) => ({ said: r.said.value, molecule: r.molecule.value, dose: r.dose.value, frequency: r.frequency.value, duration: r.duration.value })) });
+      const act = async (fn) => { clear(err); try { render(await fn()); } catch (e) { failed(e); } };
+      if (signed) {
+        const amend = el("button", { type: "button", id: "amend-btn", class: "secondary" }, "Amend (creates a new version)");
+        amend.addEventListener("click", () => act(() => send(`/scribe/encounters/${v.encounter_id}/amend`)));
+        card.append(el("div", { class: "row" }, amend));
+      } else {
+        const add = el("button", { type: "button", class: "secondary", id: "add-med" }, "Add a medicine");
+        add.addEventListener("click", () => addMed({ said: "", molecule: "", dose: "", frequency: "", duration: "", stock: null }));
+        const save = el("button", { type: "button", class: "secondary", id: "save-btn" }, "Save edits");
+        const signBtn = el("button", { type: "button", id: "sign-btn" }, "Sign note");
+        save.addEventListener("click", () => act(() => send(`/scribe/notes/${n.note_id}/edit`, collect())));
+        signBtn.addEventListener("click", () => act(async () => { await send(`/scribe/notes/${n.note_id}/edit`, collect()); return send(`/scribe/notes/${n.note_id}/sign`); }));
+        const cm = el("textarea", { id: "reject-comment", placeholder: "What should change? For example: the dose is 200 milligram." });
+        const rj = el("button", { type: "button", class: "secondary", id: "reject-btn" }, "Reject and redraft");
+        rj.addEventListener("click", () => { if (cm.value.trim()) act(() => send(`/scribe/notes/${n.note_id}/reject`, { comment: cm.value.trim() })); });
+        card.append(el("div", { class: "row" }, add, save, signBtn), el("label", { for: "reject-comment" }, "Not right?"), cm, el("div", { class: "row" }, rj));
+        (n.comments || []).forEach((c) => card.append(el("p", { class: "muted" }, "Your earlier comment: " + c)));
+      }
+      panel.append(card);
+    }
+    async function load() {
+      try {
+        const [d, dr] = await Promise.all([api("/scribe/day"), api("/scribe/drafts")]);
+        clear(list);
+        if (!d.appointments.length) list.append(el("p", { class: "muted" }, "No appointments booked with you yet."));
+        d.appointments.forEach((a) => list.append(dayCard(a)));
+        clear(drafts);
+        const parked = dr.drafts.filter((x) => x.parked);
+        if (parked.length) {
+          drafts.append(el("h2", {}, "Unfinished drafts"), el("p", { class: "hint" }, "Drafts you have not signed. They stay private until you do."));
+          parked.forEach((x) => { const b = el("button", { type: "button", class: "secondary" }, "Open"); b.addEventListener("click", () => open(x.encounter_id));
+            drafts.append(el("section", { class: "card booking" }, el("strong", {}, x.patient), el("span", { class: "muted" }, "Last edited " + when(x.updated_at)), el("div", { class: "row" }, b))); });
+        }
+        clear(err); upd.textContent = "Updated " + new Date().toLocaleTimeString();
+      } catch (e) { failed(e); }
+    }
+    $("refresh").addEventListener("click", load);
+    const start = () => { load(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden && !panel.querySelector("#note-card, form")) load(); }, 15000); };
+    return { start };
+  }
+
+  function initPharmacy() {
+    const err = $("error"), box = $("rx-lines"), upd = $("updated");
+    let timer;
+    const act = async (path, body) => { clear(err); try { await send(path, body); await load(); } catch (e) { showError(err, e); } };
+    function lineCard(l) {
+      const old = l.status === "superseded";
+      const card = el("section", { class: "card booking" + (old ? " status-cancelled" : ""), "data-rx": l.rx_id },
+        el("strong", {}, [l.molecule, l.dose].filter(Boolean).join(" ") || l.said),
+        el("span", {}, [l.frequency, l.duration].filter(Boolean).join(", ") || "No directions given"),
+        el("span", {}, `For ${l.patient}. Prescribed by ${l.doctor}, ${l.clinic}.`),
+        el("span", { class: l.stock && l.stock.flag !== "in_stock" ? "notice" : "muted", "data-stock": l.stock ? l.stock.flag : "" }, stockText(l.stock)));
+      if (old) { card.append(el("span", { class: "muted" }, "Replaced by a newer signed note. Do not dispense.")); return card; }
+      const give = el("button", { type: "button", class: "give" }, "Dispensed");
+      const subst = el("button", { type: "button", class: "secondary subst" }, "Gave a different medicine");
+      const none = el("button", { type: "button", class: "secondary none" }, "Not available");
+      give.addEventListener("click", () => act(`/pharmacy/lines/${l.rx_id}/dispense`));
+      none.addEventListener("click", () => act(`/pharmacy/lines/${l.rx_id}/unavailable`));
+      subst.addEventListener("click", () => {
+        const t = el("input", { type: "text", "aria-label": "What you gave instead", placeholder: "What you gave instead, with strength" });
+        const ok = el("button", { type: "button" }, "Save");
+        ok.addEventListener("click", () => { if (t.value.trim()) act(`/pharmacy/lines/${l.rx_id}/substitute`, { detail: t.value.trim() }); });
+        clear(area).append(t, ok);
+      });
+      const area = el("div", { class: "row" }, give, subst, none);
+      card.append(area);
+      return card;
+    }
+    async function load() {
+      try {
+        const q = await api("/pharmacy/queue");
+        clear(box);
+        if (!q.lines.length) box.append(el("p", { class: "muted", id: "rx-empty" }, "Nothing waiting."));
+        q.lines.forEach((l) => box.append(lineCard(l)));
+        clear(err); upd.textContent = "Updated " + new Date().toLocaleTimeString();
+      } catch (e) { showError(err, e); }
+    }
+    $("refresh").addEventListener("click", load);
+    const start = () => { load(); clearInterval(timer); timer = setInterval(() => { if (!document.hidden) load(); }, 10000); };
+    return { start };
+  }
+
+  // The patient's own signed notes, shown under their appointments. Drafts never reach this list.
+  async function loadVisits() {
+    const box = $("visits-list"); if (!box) return;
+    try {
+      const { visits } = await api("/visits");
+      clear(box);
+      if (!visits.length) { box.append(el("p", { class: "muted" }, "No notes from your doctor yet.")); return; }
+      visits.forEach((v) => {
+        const sec = (label, items) => items.length ? [el("strong", {}, label), ...items.map((x) => el("span", {}, x))] : [];
+        box.append(el("section", { class: "card booking visit" }, el("strong", {}, `${when(v.signed_at)} - ${v.doctor}`), el("span", { class: "muted" }, v.specialty),
+          ...sec("What you told the doctor", v.note.S), ...sec("What the doctor found", v.note.O), ...sec("The doctor's assessment", v.note.A), ...sec("The plan", v.note.P),
+          ...sec("Tests ordered", v.tests_ordered),
+          ...(v.medicines.length ? [el("strong", {}, "Medicines"), ...v.medicines.map((m) => el("span", { class: "rx" }, `${medText(m)} - ${m.status}`))] : [])));
+      });
+    } catch (e) { clear(box).append(el("p", { class: "muted" }, "Your visit notes could not be loaded.")); }
+  }
+
   // ---- Front desk (PRD E2-3): escalations and bookings, with cancel / move / resolve ----
   function initDesk() {
     const tix = $("tickets"), bks = $("bookings"), err = $("error"), upd = $("updated");
@@ -639,7 +804,9 @@ const Sahyog = (() => {
     const page = document.body.dataset.page;
     if (page === "find") { initLogin(); initFindDoctor(); }
     if (page === "records") { initLogin(); initRecords(); }
-    if (page === "appointments") initLogin(initAppointments().start);
+    if (page === "appointments") initLogin(() => { initAppointments().start(); loadVisits(); });
+    if (page === "doctor") initLogin(initDoctor().start);
+    if (page === "pharmacy") initLogin(initPharmacy().start);
     if (page === "profile") initLogin(initProfile().start);
     if (page === "desk") initLogin(initDesk().start);
   });

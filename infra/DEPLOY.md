@@ -67,3 +67,12 @@ Staff accounts are ordinary Supabase users with `app_metadata.role = 'front_desk
 Staff reach the dashboard from the **Admin Login** button in the header of every patient page (it opens `/front-desk.html`, a login-only form: no sign-up there, because staff accounts are made by an admin). Signing in with an account that does not have the role shows "This account is not front desk staff." and no data.
 
 Migration `0010_patient_profile.sql` adds `address`, `emergency_contact_name`, `emergency_contact_phone` to `patient` (applied to the Supabase project 2026-11-02). Apply it before deploying code that reads them. Accounts created before it have no phone: they add one on the profile page.
+
+## Doctor and pharmacy accounts, and the scribe (ADR-20)
+Same idea as the front desk: ordinary Supabase users whose role is set by an admin in `app_metadata`, never `user_metadata`. Use a **separate email** for each person (staff accounts are refused on patient pages).
+1. Apply `data/migrations/0011_scribe.sql`, then load the formulary and stock rows: `PYTHONPATH=. uv run python data/seed.py` with `DATABASE_URL` pointing at the project (idempotent; it also reseeds doctors and slots, which do nothing when they exist). Not applied to Supabase yet.
+2. **Pharmacist:** `update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"pharmacist"}'::jsonb where email = 'imran@example.com';` then they open `/pharmacy.html`.
+3. **Doctor:** the account must also be linked to a row in `doctor`. Find one with `select doctor_id, name from doctor order by name;`, then
+   `update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"doctor","doctor_id":"<doctor_id>"}'::jsonb where email = 'rao@example.com';` then they open `/doctor.html`. A doctor account without `doctor_id` gets "not linked to a doctor profile yet". A doctor only sees appointments booked with their own `doctor_id`.
+4. The three staff roles never mix: a doctor cannot open the front desk or the pharmacy, and the reverse.
+5. The deployed scribe uses the real model when `LLM_BACKEND=openrouter`; otherwise the offline stand-in drafter runs. Real-model drafting has not been run or measured yet.

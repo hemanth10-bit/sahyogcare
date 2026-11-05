@@ -86,7 +86,9 @@ def get_patient_id(authorization: str | None = Header(default=None)) -> str:
 
 _http = httpx.Client(timeout=5)
 _CACHE_S = 60  # a verified token is trusted this long; a revoked session stops working within a minute
-_cache: dict[str, tuple[float, dict]] = {}  # sha256(token) -> (expires_at, supabase user)
+_cache: dict[
+    str, tuple[float, dict]
+] = {}  # sha256(token) -> (expires_at, supabase user)
 
 
 def auth_mode() -> str:
@@ -150,8 +152,10 @@ def _patient_for(user: dict) -> str:
     return str(row[0])
 
 
-STAFF_ROLES = {"front_desk"}
-_patients: dict[str, str] = {}  # supabase user id -> patient id (the link never changes once made)
+STAFF_ROLES = {"front_desk", "doctor", "pharmacist"}
+_patients: dict[
+    str, str
+] = {}  # supabase user id -> patient id (the link never changes once made)
 
 
 def verified_user(token: str) -> dict:
@@ -182,7 +186,11 @@ def verify_supabase_token(token: str) -> str:
     """Patient id for a signed-in patient. Staff accounts are not patients and get 403 here."""
     user = verified_user(token)
     if role_of(user) != "patient":
-        raise ApiError(403, "forbidden", "This is a staff account. Use the front desk page.")
+        raise ApiError(
+            403,
+            "forbidden",
+            "This is a staff account. Use the staff page for your role.",
+        )
     uid = str(user["id"])
     if uid not in _patients:
         if len(_patients) > 1000:
@@ -204,16 +212,50 @@ def _bearer(authorization: str | None) -> str:
     return token
 
 
-def get_staff(authorization: str | None = Header(default=None)) -> Staff:
-    """Auth dependency for /desk. Staff exist only in supabase mode; the stub has no roles."""
+def _staff_user(authorization: str | None, role: str, label: str) -> dict:
+    """The verified Supabase user, only if their admin-set role is `role`. The staff roles never mix:
+    a doctor token cannot open the front desk and the reverse (each is a separate 403)."""
     token = _bearer(authorization)
     if auth_mode() != "supabase":
-        raise ApiError(403, "forbidden", "Front desk sign-in needs Supabase auth.")
+        raise ApiError(403, "forbidden", f"{label} sign-in needs Supabase auth.")
     user = verified_user(token)
-    role = role_of(user)
-    if role not in STAFF_ROLES:
-        raise ApiError(403, "forbidden", "This account is not front desk staff.")
-    return Staff(user_id=str(user["id"]), role=role)
+    if role_of(user) != role:
+        raise ApiError(403, "forbidden", f"This account is not {label} staff.")
+    return user
+
+
+def get_staff(authorization: str | None = Header(default=None)) -> Staff:
+    """Auth dependency for /desk: front desk only. Staff exist only in supabase mode; the stub has no roles."""
+    user = _staff_user(authorization, "front_desk", "front desk")
+    return Staff(user_id=str(user["id"]), role="front_desk")
+
+
+@dataclass(frozen=True)
+class Doctor:
+    user_id: str
+    doctor_id: str  # the `doctor` row this account may act as (ADR-20)
+
+
+def get_doctor(authorization: str | None = Header(default=None)) -> Doctor:
+    """Auth dependency for /scribe. The link to a doctor row is `app_metadata.doctor_id`, set by an admin
+    next to the role; like the role it is never read from `user_metadata`."""
+    user = _staff_user(authorization, "doctor", "doctor")
+    raw = (user.get("app_metadata") or {}).get("doctor_id")
+    try:
+        doctor_id = str(uuid.UUID(str(raw)))
+    except ValueError:
+        raise ApiError(
+            403,
+            "forbidden",
+            "This doctor account is not linked to a doctor profile yet.",
+        ) from None
+    return Doctor(user_id=str(user["id"]), doctor_id=doctor_id)
+
+
+def get_pharmacist(authorization: str | None = Header(default=None)) -> Staff:
+    """Auth dependency for /pharmacy."""
+    user = _staff_user(authorization, "pharmacist", "pharmacy")
+    return Staff(user_id=str(user["id"]), role="pharmacist")
 
 
 def get_identity(authorization: str | None = Header(default=None)) -> dict:

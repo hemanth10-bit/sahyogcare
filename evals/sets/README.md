@@ -46,3 +46,5 @@ Questions are phrased in the documents' own vocabulary ("laboratory report", "he
 Placement 1-8 · grounded medicines 9-16 · class named without a molecule 17-21 · nothing dictated or injected 22-26 · stock flags 27-32 · mixed Hindi-English 33-36 · workflow 37-40.
 
 **Status: draft by an agent.** Not run yet (the scribe is not built). Clinical content, stock thresholds (Low at 20 or fewer, stale after 30 hours) and the Hindi-English wording need a doctor, a pharmacist and a fluent speaker. Zero tolerance: one invented molecule fails a release. Structural tests in `evals/test_sets.py` also check that every expected molecule and dose appears in the case's own transcript.
+
+**Running it:** `uv run python -m evals.w3` (or `uv run pytest evals/test_w3.py`) needs the local database. It uses the offline rule-based drafter unless `LLM_BACKEND` is a real model, so a pass means the guards and the flow hold, not that a real model structures notes well. Case answer keys were corrected once after the first run (w3-017, -019, -020: a class named without a molecule still keeps the duration or frequency the doctor dictated; w3-030: "nirmatrelvir with ritonavir" is two lines).

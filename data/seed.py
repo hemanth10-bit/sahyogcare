@@ -206,7 +206,59 @@ def seed(url: str = DB) -> dict[str, int]:
                 for p in PATIENTS
             ],
         )
-        return counts(conn)
+        out = counts(conn)
+    seed_formulary(url)  # formulary and stock rows, needed by the scribe (ADR-20)
+    return out
+
+
+def seed_formulary(url: str = DB) -> dict[str, int]:
+    """NLEM 2022 into `formulary`, and one stock row per clinic and medicine (synthetic quantities, as of now).
+    Idempotent: existing rows are left alone, so a test that changes a quantity is not overwritten."""
+    import csv
+
+    from data.transforms.nlem import OUT, medicine_id
+
+    meds: dict[str, dict] = {}
+    for r in csv.DictReader(OUT.open()):
+        meds.setdefault(
+            medicine_id(r["medicine"]), r
+        )  # a medicine listed in two sections keeps its first row
+    rng = random.Random(SEED + 1)
+    with psycopg.connect(url) as conn, conn.cursor() as cur:
+        cur.executemany(
+            "insert into formulary (medicine_id, name, nlem_no, section, levels, forms) values (%s,%s,%s,%s,%s,%s) "
+            "on conflict do nothing",
+            [
+                (
+                    mid,
+                    r["medicine"].replace("*", "").strip(),
+                    r["nlem_no"],
+                    r["section"],
+                    r["levels"],
+                    r["forms_and_strengths"],
+                )
+                for mid, r in meds.items()
+            ],
+        )
+        clinics = [
+            c
+            for (c,) in cur.execute(
+                "select clinic_id from clinic order by clinic_id"
+            ).fetchall()
+        ]
+        stock = []
+        for mid in sorted(meds):
+            for c in clinics:
+                q = rng.choice([0, 6, 15, 40, 120, 300, 600])
+                stock.append((mid, c, meds[mid]["forms_and_strengths"][:80], q))
+        cur.executemany(
+            "insert into medicine_stock (medicine_id, clinic_id, composition, qty, as_of) values (%s,%s,%s,%s,now()) "
+            "on conflict do nothing",
+            stock,
+        )
+        n_f = cur.execute("select count(*) from formulary").fetchone()[0]
+        n_s = cur.execute("select count(*) from medicine_stock").fetchone()[0]
+    return {"formulary": n_f, "medicine_stock": n_s}
 
 
 def counts(conn: psycopg.Connection) -> dict[str, int]:

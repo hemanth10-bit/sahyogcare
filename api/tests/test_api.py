@@ -67,6 +67,7 @@ def test_lane_routers_mounted_and_require_bearer(monkeypatch, patient_id):
     _lane(monkeypatch, "services.scheduling.api", "w1")
     _lane(monkeypatch, "services.records.api", "w2")
     monkeypatch.setitem(sys.modules, "services.scheduling.desk_api", None)  # this test is about w1 and w2
+    monkeypatch.setitem(sys.modules, "services.scribe.api", None)
     c = TestClient(create_app())
     assert c.app.state.lanes == ["w1", "w2"]
     assert c.get("/w1/whoami").status_code == 401
@@ -81,6 +82,7 @@ def test_boots_without_lanes(monkeypatch):
     monkeypatch.setitem(sys.modules, "services.scheduling.api", None)
     monkeypatch.setitem(sys.modules, "services.records.api", None)
     monkeypatch.setitem(sys.modules, "services.scheduling.desk_api", None)
+    monkeypatch.setitem(sys.modules, "services.scribe.api", None)
     assert create_app().state.lanes == []
 
 

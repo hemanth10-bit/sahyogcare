@@ -34,6 +34,11 @@ _SECTION = re.compile(
 )
 
 
+def medicine_id(name: str) -> str:
+    """The key used in `formulary` and `medicine_stock`: the generic name, lower-cased, footnote stars dropped."""
+    return re.sub(r"\s+", " ", name.replace("*", "")).strip().lower()
+
+
 def parse_text(text: str) -> list[dict[str, str]]:
     t = re.sub(r"\s+", " ", text)
     t = re.sub(_HEADER.replace(r"\s+", " "), " ", t)

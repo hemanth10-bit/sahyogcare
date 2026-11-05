@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Doctor - Sahyog Care Companion</title>
+<meta name="color-scheme" content="light dark">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-page="doctor">
+<header class="site"><a class="brand" href="index.html" data-local="index.html"><img class="logo" src="logo.png" alt="Sahyog" width="170" height="36"><span class="brand-sub">Care Companion</span></a>
+<nav aria-label="Main"><span>Doctor (staff)</span><a href="index.html" data-local="index.html">Patient portal</a></nav></header>
+<main>
+<h1>Doctor</h1>
+<section class="card" id="login" aria-labelledby="lh"><h2 id="lh">Staff sign-in</h2><div id="login-error"></div></section>
+<div id="app" hidden>
+<div class="row"><button type="button" class="secondary" id="refresh">Refresh</button> <span id="updated" class="muted" role="status"></span></div>
+<div id="error"></div>
+<section id="drafts" aria-label="Unfinished drafts"></section>
+<section id="day" aria-label="Your patients"><h2>Your patients</h2><div id="day-list"></div></section>
+<section id="encounter" aria-label="Consultation note"></section>
+</div>
+</main>
+<footer class="muted">Fictional hospital. All people and data are synthetic. Not clinically validated.</footer>
+<script src="app.js"></script>
+</body>
+</html>

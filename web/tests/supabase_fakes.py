@@ -60,7 +60,10 @@ def supabase_site(serve):
                 **({"phone": acct["phone"]} if acct.get("phone") else {}),
             },
             # the role lives in app_metadata, which only an admin can set
-            "app_metadata": {"role": acct["role"]} if acct.get("role") else {},
+            "app_metadata": {
+                **({"role": acct["role"]} if acct.get("role") else {}),
+                **({"doctor_id": acct["doctor_id"]} if acct.get("doctor_id") else {}),
+            },
         }
 
     mp = pytest.MonkeyPatch()
@@ -86,6 +89,7 @@ def add_account(
     role: str | None = None,
     password: str = "a-long-test-password",
     phone: str | None = None,
+    doctor_id: str | None = None,
 ) -> str:
     """An already-confirmed account (staff are made by an admin, not by the sign-up form)."""
     site.accounts[email] = {
@@ -95,6 +99,7 @@ def add_account(
         "id": str(uuid.uuid4()),
         "role": role,
         "phone": phone,
+        "doctor_id": doctor_id,  # which `doctor` row a doctor account may act as (admin-set, ADR-20)
     }
     return email
 
@@ -103,6 +108,9 @@ def purge_accounts():
     """Tests that sign people up must not leave rows behind: other tests expect only seeded patients."""
     with psycopg.connect(os.environ["DATABASE_URL"], autocommit=True) as c:
         mine = "select patient_id from patient where auth_user_id is not null"
+        c.execute(  # scribe rows reference appointments; signed notes cannot be deleted row by row (S6)
+            "truncate rx_fulfilment, prescription, note_comment, clinical_note, encounter"
+        )
         c.execute(
             f"delete from document where patient_id in ({mine})"
         )  # cascades chunks and ingest jobs

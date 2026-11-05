@@ -1,0 +1,571 @@
+"""Doctor, pharmacy and patient operations for the scribe (ADR-20). Plain functions over a dict-row connection.
+
+Drafts are `clinical_note` rows with status 'draft'. They are invisible to patients and the pharmacy (S5) until
+a doctor signs; signing is one transaction (note, hash, prescription lines, audit). A signed note never changes
+(S6, a trigger): an amendment is a new draft version. Nothing here writes a substitution (S10): that is the
+pharmacist's own action. Nothing here logs transcript text.
+"""
+
+import hashlib
+import json
+import logging
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+from data.transforms.nlem import medicine_id
+
+from . import drafter, notify
+from .grounding import display_name, ground
+from .models import SPECIFY
+from .stock import flags_for
+
+log = logging.getLogger("sahyog.scribe")
+PARKED_AFTER = timedelta(
+    minutes=10
+)  # an unreviewed draft this old shows in the doctor's parked list
+
+
+class ScribeError(Exception):
+    def __init__(self, status: int, code: str, message: str):
+        super().__init__(message)
+        self.status, self.code, self.message = status, code, message
+
+
+def _audit(
+    c, role: str, staff_id: str, purpose: str, record: str, trace_id: str
+) -> None:
+    c.execute(
+        "insert into audit_event (actor, role, purpose, record, trace_id) values (%s, %s, %s, %s, %s)",
+        (f"staff:{staff_id}", role, purpose, record, trace_id),
+    )
+
+
+# ------------------------------------------------------------------ doctor
+def day(c, doctor_id: str, staff_id: str, trace_id: str) -> list[dict]:
+    rows = c.execute(
+        """select a.appt_id, a.status, sl.starts_at, p.patient_id, p.name, cl.name as clinic, e.encounter_id,
+                  (select n.status from clinical_note n where n.encounter_id = e.encounter_id
+                    order by n.version desc limit 1) as note_status
+           from appointment a join slot sl on sl.slot_id = a.slot_id join patient p on p.patient_id = a.patient_id
+           join clinic cl on cl.clinic_id = sl.clinic_id left join encounter e on e.appt_id = a.appt_id
+           where sl.doctor_id = %s and a.status in ('booked', 'attended') and sl.starts_at >= now() - interval '1 day'
+           order by sl.starts_at limit 100""",
+        (doctor_id,),
+    ).fetchall()
+    for r in rows:
+        _audit(
+            c,
+            "doctor",
+            staff_id,
+            "doctor_view_day",
+            f"patient:{r['patient_id']}",
+            trace_id,
+        )
+    return [
+        {
+            "appt_id": str(r["appt_id"]),
+            "start": r["starts_at"].isoformat(),
+            "patient": r["name"],
+            "clinic": r["clinic"],
+            "encounter_id": str(r["encounter_id"]) if r["encounter_id"] else None,
+            "note_status": r["note_status"],
+        }
+        for r in rows
+    ]
+
+
+def start_encounter(
+    c, doctor_id: str, appt_id: str, staff_id: str, trace_id: str
+) -> dict:
+    a = c.execute(
+        "select sl.doctor_id, a.status, a.patient_id from appointment a join slot sl on sl.slot_id = a.slot_id"
+        " where a.appt_id = %s",
+        (appt_id,),
+    ).fetchone()
+    if (
+        a is None or str(a["doctor_id"]) != doctor_id
+    ):  # someone else's patient looks the same as no such booking
+        raise ScribeError(404, "not_found", "Appointment not found.")
+    if a["status"] not in ("booked", "attended"):
+        raise ScribeError(409, "conflict", "This appointment was cancelled or missed.")
+    row = c.execute(
+        "insert into encounter (appt_id, started_at) values (%s, now()) on conflict (appt_id) do update"
+        " set appt_id = excluded.appt_id returning encounter_id",
+        (appt_id,),
+    ).fetchone()
+    _audit(
+        c,
+        "doctor",
+        staff_id,
+        "doctor_start_encounter",
+        f"patient:{a['patient_id']}",
+        trace_id,
+    )
+    return {"encounter_id": str(row["encounter_id"])}
+
+
+def _own_encounter(c, doctor_id: str, encounter_id: str) -> dict:
+    e = c.execute(
+        """select e.encounter_id, e.transcript, a.appt_id, a.patient_id, p.name as patient, sl.clinic_id,
+                  sl.starts_at, sl.doctor_id
+           from encounter e join appointment a on a.appt_id = e.appt_id join slot sl on sl.slot_id = a.slot_id
+           join patient p on p.patient_id = a.patient_id where e.encounter_id = %s""",
+        (encounter_id,),
+    ).fetchone()
+    if e is None or str(e["doctor_id"]) != doctor_id:
+        raise ScribeError(404, "not_found", "Encounter not found.")
+    return e
+
+
+def _own_note(c, doctor_id: str, note_id: str) -> dict:
+    n = c.execute(
+        "select n.*, e.transcript from clinical_note n join encounter e on e.encounter_id = n.encounter_id"
+        " where n.note_id = %s",
+        (note_id,),
+    ).fetchone()
+    if n is None or str(n["doctor_id"]) != doctor_id:
+        raise ScribeError(404, "not_found", "Note not found.")
+    return n
+
+
+def _soap_from(d, lines: list[dict], warnings: list[str]) -> dict:
+    return {
+        "S": d.subjective,
+        "O": d.objective,
+        "A": d.assessment,
+        "P": d.plan,
+        "medicines": lines,
+        "tests_ordered": d.tests_ordered,
+        "warnings": warnings,
+    }
+
+
+def _make_draft(transcript: str, trace_id: str, comment: str | None = None) -> dict:
+    d = drafter.draft(transcript, trace_id=trace_id, comment=comment)
+    # the doctor's rejection comment is the doctor's own words ("dose is 200 milligram"), so it may ground a value
+    lines, warnings = ground(
+        f"{transcript} {comment}" if comment else transcript, d.medicines
+    )
+    return _soap_from(d, lines, warnings)
+
+
+def submit_transcript(
+    c_factory,
+    doctor_id: str,
+    encounter_id: str,
+    text: str,
+    staff_id: str,
+    trace_id: str,
+) -> dict:
+    """The model call happens between two short transactions, not inside one."""
+    with c_factory() as c:
+        e = _own_encounter(c, doctor_id, encounter_id)
+        top = c.execute(
+            "select status from clinical_note where encounter_id = %s order by version desc limit 1",
+            (encounter_id,),
+        ).fetchone()
+        if top and top["status"] == "signed":
+            raise ScribeError(
+                409, "conflict", "This note is already signed. Use Amend to change it."
+            )
+    soap = _make_draft(text, trace_id)
+    with c_factory() as c:
+        _own_encounter(c, doctor_id, encounter_id)
+        c.execute(
+            "update encounter set transcript = %s where encounter_id = %s",
+            (text, encounter_id),
+        )
+        draft = c.execute(
+            "select note_id from clinical_note where encounter_id = %s and status = 'draft'",
+            (encounter_id,),
+        ).fetchone()
+        if draft:
+            c.execute(
+                "update clinical_note set soap_json = %s, updated_at = now() where note_id = %s",
+                (json.dumps(soap), draft["note_id"]),
+            )
+        else:
+            ver = c.execute(
+                "select coalesce(max(version), 0) + 1 as v from clinical_note where encounter_id = %s",
+                (encounter_id,),
+            ).fetchone()["v"]
+            c.execute(
+                "insert into clinical_note (encounter_id, doctor_id, soap_json, version) values (%s, %s, %s, %s)",
+                (encounter_id, doctor_id, json.dumps(soap), ver),
+            )
+        _audit(
+            c,
+            "doctor",
+            staff_id,
+            "doctor_draft_note",
+            f"patient:{e['patient_id']}",
+            trace_id,
+        )
+        return view(c, doctor_id, encounter_id)
+
+
+def _with_stock(c, clinic_id: str, soap: dict) -> dict:
+    mols = [m["molecule"] for m in soap["medicines"] if m.get("molecule")]
+    stock = flags_for(c, clinic_id, mols) if mols else {}
+    out = []
+    for m in soap["medicines"]:
+        out.append(
+            {**m, "display": display_name(m), "stock": stock.get(m.get("molecule"))}
+        )
+    return {**soap, "medicines": out}
+
+
+def view(c, doctor_id: str, encounter_id: str) -> dict:
+    e = _own_encounter(c, doctor_id, encounter_id)
+    n = c.execute(
+        "select * from clinical_note where encounter_id = %s order by version desc limit 1",
+        (encounter_id,),
+    ).fetchone()
+    out: dict[str, Any] = {
+        "encounter_id": str(encounter_id),
+        "patient": e["patient"],
+        "start": e["starts_at"].isoformat(),
+        "has_transcript": bool(e["transcript"]),
+        "note": None,
+    }
+    if n:
+        out["note"] = {
+            "note_id": str(n["note_id"]),
+            "version": n["version"],
+            "status": n["status"],
+            "signed_at": n["signed_at"].isoformat() if n["signed_at"] else None,
+            "soap": _with_stock(c, e["clinic_id"], n["soap_json"]),
+            "redraft_count": n["redraft_count"],
+            "comments": [
+                r["comment"]
+                for r in c.execute(
+                    "select comment from note_comment where note_id = %s order by comment_id",
+                    (n["note_id"],),
+                ).fetchall()
+            ],
+        }
+    return out
+
+
+def _clean_lines(lines: list[dict]) -> list[dict]:
+    """A doctor's edits are authoritative (no grounding), but a line without a molecule stays 'unspecified'."""
+    out = []
+    for m in lines[:30]:
+        mol = medicine_id(m.get("molecule") or "") or None
+        out.append(
+            {
+                "said": (m.get("said") or mol or "").strip()[:120],
+                "molecule": mol,
+                "dose": (m.get("dose") or "").strip()[:60] or None,
+                "frequency": (m.get("frequency") or "").strip()[:80] or None,
+                "duration": (m.get("duration") or "").strip()[:60] or None,
+                "status": "ok" if mol else "unspecified",
+            }
+        )
+    return out
+
+
+def edit(
+    c, doctor_id: str, note_id: str, body: dict, staff_id: str, trace_id: str
+) -> dict:
+    n = _own_note(c, doctor_id, note_id)
+    if n["status"] != "draft":
+        raise ScribeError(
+            409, "conflict", "A signed note cannot be changed. Use Amend."
+        )
+    old = n["soap_json"]
+    soap = {
+        "S": [s.strip()[:500] for s in body.get("S", old["S"]) if s.strip()][:40],
+        "O": [s.strip()[:500] for s in body.get("O", old["O"]) if s.strip()][:40],
+        "A": [s.strip()[:500] for s in body.get("A", old["A"]) if s.strip()][:40],
+        "P": [s.strip()[:500] for s in body.get("P", old["P"]) if s.strip()][:40],
+        "medicines": _clean_lines(body["medicines"])
+        if "medicines" in body
+        else old["medicines"],
+        "tests_ordered": [
+            s.strip()[:200]
+            for s in body.get("tests_ordered", old["tests_ordered"])
+            if s.strip()
+        ][:20],
+        "warnings": old.get("warnings", []),
+    }
+    c.execute(
+        "update clinical_note set soap_json = %s, updated_at = now() where note_id = %s",
+        (json.dumps(soap), note_id),
+    )
+    _audit(c, "doctor", staff_id, "doctor_edit_draft", f"note:{note_id}", trace_id)
+    return view(c, doctor_id, str(n["encounter_id"]))
+
+
+def reject(
+    c_factory, doctor_id: str, note_id: str, comment: str, staff_id: str, trace_id: str
+) -> dict:
+    with c_factory() as c:
+        n = _own_note(c, doctor_id, note_id)
+        if n["status"] != "draft":
+            raise ScribeError(
+                409, "conflict", "A signed note cannot be rejected. Use Amend."
+            )
+        if not n["transcript"]:
+            raise ScribeError(
+                409, "conflict", "There is no transcript to redraft from."
+            )
+        transcript = n["transcript"]
+    soap = _make_draft(transcript, trace_id, comment)
+    with c_factory() as c:
+        n = _own_note(c, doctor_id, note_id)
+        if n["status"] != "draft":
+            raise ScribeError(409, "conflict", "This note was signed meanwhile.")
+        c.execute(
+            "insert into note_comment (note_id, comment) values (%s, %s)",
+            (note_id, comment),
+        )
+        c.execute(
+            "update clinical_note set soap_json = %s, redraft_count = redraft_count + 1, updated_at = now()"
+            " where note_id = %s",
+            (json.dumps(soap), note_id),
+        )
+        _audit(
+            c, "doctor", staff_id, "doctor_reject_draft", f"note:{note_id}", trace_id
+        )
+        return view(c, doctor_id, str(n["encounter_id"]))
+
+
+def sign(
+    c, doctor_id: str, note_id: str, staff_id: str, trace_id: str
+) -> tuple[dict, dict | None]:
+    """Returns (view, sms) where sms is what to send after the commit (None if already signed)."""
+    n = _own_note(c, doctor_id, note_id)
+    enc = str(n["encounter_id"])
+    if n["status"] == "signed":  # a retry: same answer
+        return view(c, doctor_id, enc), None
+    soap = n["soap_json"]
+    if any(m["status"] != "ok" or not m.get("molecule") for m in soap["medicines"]):
+        raise ScribeError(
+            409,
+            "conflict",
+            f"A medicine line still says {SPECIFY}. Name the medicine or remove the line before signing.",
+        )
+    e = _own_encounter(c, doctor_id, enc)
+    signed_at = datetime.now(UTC)
+    canon = json.dumps(
+        {"note": note_id, "version": n["version"], "doctor": doctor_id, "soap": soap},
+        sort_keys=True,
+    )
+    digest = hashlib.sha256(canon.encode()).hexdigest()
+    c.execute(
+        "update clinical_note set status = 'signed', signed_at = %s, hash = %s, updated_at = now() where note_id = %s",
+        (signed_at, digest, note_id),
+    )
+    for m in soap["medicines"]:
+        c.execute(
+            "insert into prescription (note_id, medicine_id, molecule, said, dose, frequency, duration)"
+            " values (%s, %s, %s, %s, %s, %s, %s)",
+            (
+                note_id,
+                m["molecule"],
+                m["molecule"],
+                m.get("said"),
+                m.get("dose"),
+                m.get("frequency"),
+                m.get("duration"),
+            ),
+        )
+    c.execute(  # lines of an older signed version that nobody has acted on are now out of date
+        "update prescription set status = 'superseded' where status = 'pending' and note_id in"
+        " (select note_id from clinical_note where encounter_id = %s and note_id <> %s)",
+        (enc, note_id),
+    )
+    c.execute(
+        "update appointment set status = 'attended' where appt_id = %s and status = 'booked'",
+        (e["appt_id"],),
+    )
+    # the hash goes in the audit row so an edit after signing can be shown to be a new version (S6)
+    _audit(
+        c,
+        "doctor",
+        staff_id,
+        "doctor_sign_note",
+        f"note:{note_id}:sha256:{digest}",
+        trace_id,
+    )
+    sms = {"note_id": note_id, "tests": bool(soap["tests_ordered"])}
+    return view(c, doctor_id, enc), sms
+
+
+def amend(c, doctor_id: str, encounter_id: str, staff_id: str, trace_id: str) -> dict:
+    e = _own_encounter(c, doctor_id, encounter_id)
+    top = c.execute(
+        "select * from clinical_note where encounter_id = %s order by version desc limit 1",
+        (encounter_id,),
+    ).fetchone()
+    if top is None:
+        raise ScribeError(409, "conflict", "There is no note to amend yet.")
+    if top["status"] == "draft":
+        return view(c, doctor_id, encounter_id)
+    c.execute(
+        "insert into clinical_note (encounter_id, doctor_id, soap_json, version) values (%s, %s, %s, %s)",
+        (encounter_id, doctor_id, json.dumps(top["soap_json"]), top["version"] + 1),
+    )
+    _audit(
+        c,
+        "doctor",
+        staff_id,
+        "doctor_amend_note",
+        f"patient:{e['patient_id']}",
+        trace_id,
+    )
+    return view(c, doctor_id, encounter_id)
+
+
+def parked(c, doctor_id: str) -> list[dict]:
+    rows = c.execute(
+        """select n.note_id, e.encounter_id, p.name, n.updated_at from clinical_note n
+           join encounter e on e.encounter_id = n.encounter_id join appointment a on a.appt_id = e.appt_id
+           join slot sl on sl.slot_id = a.slot_id join patient p on p.patient_id = a.patient_id
+           where n.status = 'draft' and sl.doctor_id = %s order by n.updated_at""",
+        (doctor_id,),
+    ).fetchall()
+    now = datetime.now(UTC)
+    return [
+        {
+            "encounter_id": str(r["encounter_id"]),
+            "patient": r["name"],
+            "updated_at": r["updated_at"].isoformat(),
+            "parked": now - r["updated_at"] > PARKED_AFTER,
+        }
+        for r in rows
+    ]
+
+
+def send_sms(sms: dict | None, trace_id: str) -> None:
+    if sms:
+        try:
+            notify.send_note_signed(
+                note_id=sms["note_id"], tests_ordered=sms["tests"], trace_id=trace_id
+            )
+        except Exception:  # noqa: BLE001 - a message failure must not undo a signed note
+            log.error("note-signed message failed trace=%s", trace_id)
+
+
+# ------------------------------------------------------------------ pharmacy
+def pharmacy_queue(c, staff_id: str, trace_id: str) -> dict:
+    """Prescription lines only (access matrix): never the SOAP note."""
+    rows = c.execute(
+        """select rx.rx_id, rx.status, rx.molecule, rx.said, rx.dose, rx.frequency, rx.duration, n.signed_at,
+                  n.version, p.patient_id, p.name as patient, d.name as doctor, sl.clinic_id, cl.name as clinic
+           from prescription rx join clinical_note n on n.note_id = rx.note_id
+           join encounter e on e.encounter_id = n.encounter_id join appointment a on a.appt_id = e.appt_id
+           join slot sl on sl.slot_id = a.slot_id join doctor d on d.doctor_id = sl.doctor_id
+           join clinic cl on cl.clinic_id = sl.clinic_id join patient p on p.patient_id = a.patient_id
+           where rx.status = 'pending' or (rx.status = 'superseded' and rx.created_at > now() - interval '3 days')
+           order by (rx.status = 'pending') desc, n.signed_at limit 200"""
+    ).fetchall()
+    by_clinic: dict[str, list[str]] = {}
+    for r in rows:
+        by_clinic.setdefault(str(r["clinic_id"]), []).append(r["molecule"])
+    stock = {cid: flags_for(c, cid, sorted(set(ms))) for cid, ms in by_clinic.items()}
+    for pid in {str(r["patient_id"]) for r in rows}:
+        _audit(
+            c, "pharmacist", staff_id, "pharmacy_view_queue", f"patient:{pid}", trace_id
+        )
+    return {
+        "lines": [
+            {
+                "rx_id": str(r["rx_id"]),
+                "status": r["status"],
+                "patient": r["patient"],
+                "molecule": r["molecule"],
+                "said": r["said"],
+                "dose": r["dose"],
+                "frequency": r["frequency"],
+                "duration": r["duration"],
+                "doctor": r["doctor"],
+                "clinic": r["clinic"],
+                "signed_at": r["signed_at"].isoformat(),
+                "stock": stock[str(r["clinic_id"])].get(r["molecule"]),
+            }
+            for r in rows
+        ]
+    }
+
+
+def fulfil(
+    c, rx_id: str, action: str, detail: str | None, staff_id: str, trace_id: str
+) -> dict:
+    row = c.execute(
+        "select status from prescription where rx_id = %s for update", (rx_id,)
+    ).fetchone()
+    if row is None:
+        raise ScribeError(404, "not_found", "Prescription line not found.")
+    if row["status"] == action:  # a retry
+        return {"status": action}
+    if row["status"] != "pending":
+        raise ScribeError(
+            409,
+            "conflict",
+            "This line was already handled or replaced by a newer note.",
+        )
+    if action == "substituted" and not (detail or "").strip():
+        raise ScribeError(422, "invalid_request", "Say what you gave instead.")
+    c.execute("update prescription set status = %s where rx_id = %s", (action, rx_id))
+    c.execute(
+        "insert into rx_fulfilment (rx_id, action, detail, staff_id) values (%s, %s, %s, %s)",
+        (rx_id, action, (detail or "").strip()[:200] or None, staff_id),
+    )
+    _audit(c, "pharmacist", staff_id, f"pharmacy_{action}", f"rx:{rx_id}", trace_id)
+    return {"status": action}
+
+
+# ------------------------------------------------------------------ patient
+PATIENT_STATUS = {
+    "pending": "Sent to the pharmacy",
+    "dispensed": "Given by the pharmacy",
+    "substituted": "Given by the pharmacy (they changed the medicine)",
+    "unavailable": "Not available: please ask the pharmacy",
+}
+
+
+def my_visits(c, patient_id: str) -> list[dict]:
+    """The patient's own signed notes, newest first, with the state of each prescription line.
+    Scope is the verified patient id, in SQL (S3). Drafts never appear (S5)."""
+    rows = c.execute(
+        """select n.note_id, n.version, n.signed_at, n.soap_json, d.name as doctor, sp.name as specialty
+           from clinical_note n join encounter e on e.encounter_id = n.encounter_id
+           join appointment a on a.appt_id = e.appt_id join slot sl on sl.slot_id = a.slot_id
+           join doctor d on d.doctor_id = sl.doctor_id join specialty sp on sp.specialty_id = d.specialty_id
+           where a.patient_id = %s and n.status = 'signed'
+             and n.version = (select max(x.version) from clinical_note x where x.encounter_id = n.encounter_id
+                              and x.status = 'signed')
+           order by n.signed_at desc limit 20""",
+        (patient_id,),
+    ).fetchall()
+    out = []
+    for r in rows:
+        lines = c.execute(
+            "select molecule, dose, frequency, duration, status from prescription where note_id = %s and status <> 'superseded'"
+            " order by created_at",
+            (r["note_id"],),
+        ).fetchall()
+        s = r["soap_json"]
+        out.append(
+            {
+                "signed_at": r["signed_at"].isoformat(),
+                "doctor": r["doctor"],
+                "specialty": r["specialty"],
+                "version": r["version"],
+                "note": {k: s[k] for k in ("S", "O", "A", "P")},
+                "tests_ordered": s["tests_ordered"],
+                "medicines": [
+                    {
+                        "molecule": m["molecule"],
+                        "dose": m["dose"],
+                        "frequency": m["frequency"],
+                        "duration": m["duration"],
+                        "status": PATIENT_STATUS.get(m["status"], m["status"]),
+                    }
+                    for m in lines
+                ],
+            }
+        )
+    return out

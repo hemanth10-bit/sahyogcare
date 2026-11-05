@@ -54,6 +54,20 @@ def _mount_lanes(app: FastAPI) -> list[str]:
         mounted.append("desk")
     except ImportError:
         log.info("front desk router not present; skipped")
+    try:
+        from api.auth import get_doctor, get_pharmacist
+        from services.scribe.api import (
+            build_doctor_router,
+            build_pharmacy_router,
+            build_visits_router,
+        )
+
+        app.include_router(build_doctor_router(get_doctor), prefix="/scribe")
+        app.include_router(build_pharmacy_router(get_pharmacist), prefix="/pharmacy")
+        app.include_router(build_visits_router(get_patient_id))
+        mounted.append("scribe")
+    except ImportError:
+        log.info("scribe routers not present; skipped")
     return mounted
 
 
