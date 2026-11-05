@@ -1,0 +1,457 @@
+nlem_no,section,medicine,levels,forms_and_strengths
+1.1.1,General Anaesthetics and Oxygen,Halothane,"S,T",Liquid for inhalation
+1.1.2,General Anaesthetics and Oxygen,Isoflurane,"S,T",Liquid for inhalation
+1.1.3,General Anaesthetics and Oxygen,Ketamine,"P,S,T",Injection 10 mg/mL Injection 50 mg/mL
+1.1.4,General Anaesthetics and Oxygen,Nitrous oxide,"P,S,T",As licensed for medical purpose
+1.1.5,General Anaesthetics and Oxygen,Oxygen,"P,S,T",As licensed for medical purpose
+1.1.6,General Anaesthetics and Oxygen,Propofol,"P,S,T",Injection 10 mg/mL
+1.1.7,General Anaesthetics and Oxygen,Sevoflurane,"S,T",Liquid for inhalation
+1.1.8,General Anaesthetics and Oxygen,Thiopentone,"P,S,T",Powder for injection 0.5 g Powder for injection 1 g 60
+1.2.1,Local Anaesthetics,Bupivacaine,"S,T",Injection 0.25 % Injection 0.5 % Injection 0.5 % with 7.5 % glucose
+1.2.2,Local Anaesthetics,Lignocaine,"P,S,T",Topical forms 2-5 % Injection 1 % Injection 2 % Injection 5 % with 7.5 % glucose
+1.2.3,Local Anaesthetics,Lignocaine (A) + Adrenaline (B),"P,S,T",Injection 1% (A) + 1:200000 (5 mcg/mL) (B) Injection 2% (A) + 1:200000 (5 mcg/mL) (B)
+1.3.1,Preoperative Medication and Sedation for Short Term Procedures,Atropine,"P,S,T",Injection 0.6 mg/mL
+1.3.2,Preoperative Medication and Sedation for Short Term Procedures,Glycopyrrolate,"S,T",Injection 0.2 mg/mL
+1.3.3,Preoperative Medication and Sedation for Short Term Procedures,Midazolam,"P,S,T",Tablet 7.5 mg Nasal Spray 0.5mg Nasal Spray 1.25 mg Injection 1 mg/mL Injection 5 mg/mL
+1.3.4,Preoperative Medication and Sedation for Short Term Procedures,Morphine,"P,S,T",Injection 10 mg/mL Injection 15 mg/mL
+1.4.1,Muscle Relaxants and Cholinesterase Inhibitors,Atracurium,"S,T",Injection 10 mg/mL भारत का रािपत्र : असाधारण 61
+1.4.2,Muscle Relaxants and Cholinesterase Inhibitors,Baclofen,"S,T",Tablet 5 mg Tablet 10 mg Tablet 20 mg
+1.4.3,Muscle Relaxants and Cholinesterase Inhibitors,Neostigmine,"S,T",Tablet 15 mg Injection 0.5 mg/mL
+1.4.4,Muscle Relaxants and Cholinesterase Inhibitors,Succinylcholine,"S,T",Injection 50 mg/mL
+1.4.5,Muscle Relaxants and Cholinesterase Inhibitors,Vecuronium,"S,T",Powder for injection 4 mg Powder for injection 10 mg
+2.1.1,"Non-opioid Analgesics, Antipyretics and Non-steroidal Anti- inflammatory Drugs",Acetylsalicylic acid,"P,S,T",Tablet 300 mg to 500 mg Effervescent/ Dispersible/ Enteric coated Tablet 300 mg to 500 mg
+2.1.2,"Non-opioid Analgesics, Antipyretics and Non-steroidal Anti- inflammatory Drugs",Diclofenac,"P,S,T",Tablet 50 mg Injection 25 mg/mL
+2.1.3,"Non-opioid Analgesics, Antipyretics and Non-steroidal Anti- inflammatory Drugs",Ibuprofen,"P,S,T",Tablet 200 mg Tablet 400 mg 62 Oral liquid 100 mg/5 mL (p)
+2.1.4,"Non-opioid Analgesics, Antipyretics and Non-steroidal Anti- inflammatory Drugs",Mefenamic acid,"P,S,T",Tablet 250 mg Oral liquid 100 mg/5 mL (p)
+2.1.5,"Non-opioid Analgesics, Antipyretics and Non-steroidal Anti- inflammatory Drugs",Paracetamol,"P,S,T",Tablet 500 mg Tablet 650 mg Oral liquid 120 mg/5 mL (p) Oral Liquid 125 mg/5 mL (p) Oral Liquid 250 mg/5 mL (p) Injection 150 mg/ mL Suppository 80 mg Suppository 170 mg
+2.2.1,Opioid Analgesics,Fentanyl,"S,T",Injection 50 mcg/mL
+2.2.2,Opioid Analgesics,Morphine,"P,S,T",Tablet 10 mg Injection 10 mg/mL Injection 15 mg/mL
+2.2.3,Opioid Analgesics,Tramadol,"S,T",Capsule 50 mg Capsule 100 mg Injection 50 mg/mL
+2.3.1,Medicines used to treat Gout,Allopurinol,"P,S,T",Tablet 100 mg Tablet 300 mg
+2.3.2,Medicines used to treat Gout,Colchicine,"P,S,T",Tablet 0.5 mg
+2.4.1,Disease Modifying Agents used in Rheumatoid Disorders,Azathioprine,"S,T",Tablet 25 mg (p) Tablet 50 mg
+2.4.2,Disease Modifying Agents used in Rheumatoid Disorders,Hydroxychloroquine,"P,S,T",Tablet 200 mg Tablet 400 mg
+2.4.3,Disease Modifying Agents used in Rheumatoid Disorders,Methotrexate,"P,S,T",Tablet 2.5 mg Tablet 5 mg Tablet 10 mg
+2.4.4,Disease Modifying Agents used in Rheumatoid Disorders,Sulfasalazine,"S,T",Tablet 500 mg
+3.1,,Adrenaline,"P,S,T",Injection 1 mg/mL
+3.2,,Cetirizine,"P,S,T",Tablet 10 mg Oral liquid 5 mg/5 mL (p)
+3.3,,Dexamethasone,"P,S,T",Tablet 0.5 mg Tablet 2 mg Tablet 4 mg Oral liquid 0.5 mg/5 mL (p) Injection 4 mg/mL
+3.4,,Hydrocortisone,"P,S,T",Tablet 5 mg Tablet 10 mg Powder for Injection 100 mg Powder for Injection 200 mg 64
+3.5,,Pheniramine,"P,S,T",Injection 22.75 mg/mL
+3.6,,Prednisolone,"P,S,T",Tablet 5 mg Tablet 10 mg Tablet 20 mg Oral liquid 5 mg/5 mL (p) Oral liquid 15 mg/5 mL (p)
+4.1.1,Nonspecific,Activated Charcoal,"P,S,T",Powder (as licensed)
+4.2.1,,Atropine,"P,S,T",Injection 0.6 mg/mL
+4.2.2,,Calcium gluconate,"P,S,T",Injection 100 mg/mL
+4.2.3,,D- Penicillamine,"P,S,T",Capsule 150 mg (p) Capsule 250 mg
+4.2.4,,Desferrioxamine,"S,T",Powder for injection 500 mg
+4.2.5,,Methylthioninium chloride (Methylene blue),"S,T",Injection 10 mg/mL
+4.2.6,,N-acetylcysteine,"P,S,T",Sachet 200 mg Injection 200 mg/mL
+4.2.7,,Naloxone,"P,S,T",Injection 0.4 mg/mL
+4.2.8,,Neostigmine,"P,S,T",Injection 0.5 mg/mL
+4.2.9,,Pralidoxime chloride (2- PAM),"P,S,T",Injection 25 mg/mL
+4.2.10,,Snake venom antiserum,"P,S,T",Soluble/ liquid polyvalent - As licensed Lyophilized polyvalent - As licensed
+4.2.11,,Sodium nitrite,"S,T",Injection 30 mg/mL
+4.2.12,,Sodium thiosulphate,"S,T",Injection 250 mg/mL
+5.1.1,Anticonvulsants/ Antiepileptics,Carbamazepine,"P,S,T",Tablet 100 mg Tablet 200 mg Tablet 400 mg Modified Release – Tablet 200 mg Tablet 400 mg Oral liquid 100 mg/5 mL (p)
+5.1.2,Anticonvulsants/ Antiepileptics,Clobazam,"S,T",Tablet 5 mg Tablet 10 mg
+5.1.3,Anticonvulsants/ Antiepileptics,Diazepam,"P,S,T",Oral liquid 2 mg/5 mL (p) Injection 5 mg/mL Suppository 5 mg
+5.1.4,Anticonvulsants/ Antiepileptics,Levetiracetam,"S,T",Tablet 250 mg Tablet 500 mg Tablet 750 mg Modified Release Tablet 750 mg Oral liquid 100 mg/mL (p) 66 Injection 100 mg/mL
+5.1.5,Anticonvulsants/ Antiepileptics,Lorazepam,"P,S,T",Tablet 1 mg Tablet 2 mg Injection 2 mg/mL Injection 4 mg/mL
+5.1.6,Anticonvulsants/ Antiepileptics,Magnesium sulphate,"S,T",Injection 500 mg/mL
+5.1.7,Anticonvulsants/ Antiepileptics,Midazolam,"P,S,T",Tablet 7.5 mg Tablet 15 mg Nasal Spray 0.5 mg/actuation Nasal Spray 1.25 mg/actuation Injection 1 mg/mL Injection 5 mg/mL
+5.1.8,Anticonvulsants/ Antiepileptics,Phenobarbitone,"P,S,T","Tablet 30 mg Tablet 60 mg Oral liquid 20 mg/5 mL (p) S,T Injection 200 mg/mL"
+5.1.9,Anticonvulsants/ Antiepileptics,Phenytoin,"P,S,T",Tablet 50 mg Tablet 100 mg Tablet 300 mg Modified Release Tablet 300 mg Oral liquid 30 mg/5 mL (p) Oral liquid 125 mg/5 mL (p) Injection 25 mg/mL Injection 50 mg/mL
+5.1.10,Anticonvulsants/ Antiepileptics,Sodium Valproate,"P,S,T","Tablet 500 mg Modified Release – Tablet 300 mg Tablet 500 mg Oral liquid 200 mg/5 mL (p) S,T Injection 100 mg/mL"
+5.2.1,Antimigraine Medicines,Acetylsalicylic acid,"P,S,T",Tablet 300 mg to 500 mg Effervescent/ Dispersible/ Enteric coated Tablet 300 mg to 500 mg
+5.2.2,Antimigraine Medicines,Ibuprofen,"P,S,T",Tablet 200 mg Tablet 400 mg Oral liquid 100 mg/5 mL (p)
+5.2.3,Antimigraine Medicines,Paracetamol,"P,S,T",Tablet 500 mg Tablet 650 mg Oral liquid 120 mg/5mL (p) Oral Liquid 125 mg/5mL (p) Oral Liquid 250 mg/5mL (p)
+5.2.4,Antimigraine Medicines,Sumatriptan,"P,S,T",Tablet 25 mg Tablet 50 mg
+5.2.1.1,Antimigraine Medicines,Amitriptyline,"P,S,T",Tablet 10 mg Tablet 25 mg Tablet 75 mg
+5.2.1.2,Antimigraine Medicines,Flunarizine,"P,S,T",Tablet 5 mg Tablet 10 mg
+5.2.1.3,Antimigraine Medicines,Propranolol,"P,S,T",Tablet 10 mg Tablet 20 mg Tablet 40 mg
+5.3.1,Antiparkinsonism Medicines,Levodopa (A) + Carbidopa (B),"P,S,T",Tablet 100 mg (A) + 10 mg (B) Tablet 100 mg (A) + 25 mg (B) Tablet 250 mg (A) + 25 mg (B) Modified Release – Tablet 100 mg (A) + 25 mg (B) Tablet 200 mg (A) + 50 mg (B)
+5.3.2,Antiparkinsonism Medicines,Trihexyphenidyl,"P,S,T",Tablet 2 mg
+5.4.1,Medicines used in Dementia,Donepezil,"S,T",Tablet 5 mg Tablet 10 mg
+6.1.1.1,Anthelminthics,Albendazole,"P,S,T",Chewable Tablet 400 mg Oral liquid 200 mg/5 mL (p)
+6.1.1.2,Anthelminthics,Mebendazole,"P,S,T",Tablet 100 mg Oral liquid 100 mg/5 mL (p)
+6.1.2.1,Anthelminthics,Albendazole,"P,S,T",Tablet 400 mg Chewable Tablet 400 mg Oral liquid 200 mg/5 mL (p)
+6.1.2.2,Anthelminthics,Diethylcarbamazine (DEC),"P,S,T",Tablet 50 mg Tablet 100 mg Oral liquid 120 mg/5 mL (p)
+6.1.2.3,Anthelminthics,Ivermectin,"P,S,T",Tablet 6 mg Tablet 12 mg 6.1.3 - Anti-schistosomal and Anti-trematodal Medicine
+6.1.3.1,Anthelminthics,Praziquantel,"S,T",Tablet 600 mg
+6.2.1.1,Antibacterials,Amoxicillin,"P,S,T",Capsule 250 mg Capsule 500 mg Oral liquid 125 mg/5 mL (p) Oral liquid 250 mg/5 mL (p) Powder for Injection 250 mg Powder for Injection 500 mg Powder for injection 1000 mg
+6.2.1.2,Antibacterials,Amoxicillin (A) + Clavulanic acid (B),"P,S,T","Tablet 500 mg (A) + 125 mg (B) Oral liquid 200 mg (A) + 28.5 mg (B)/5 mL (p) Dry Syrup 125 mg (A) + 31.25 (B)/ 5 mL (p) 70 S,T Powder for Injection 500 mg (A) + 100 mg (B) Powder for Injection 1 g (A) + 200 mg (B)"
+6.2.1.3,Antibacterials,Ampicillin,"P,S,T",Powder for Injection 500 mg Powder for Injection 1000 mg
+6.2.1.4,Antibacterials,Benzathine benzylpenicillin,"P,S,T",Powder for Injection 6 lac units Powder for Injection 12 lac units Powder for injection 24 lac units
+6.2.1.5,Antibacterials,Benzylpenicillin,"P,S,T",Powder for injection 5 lac units Powder for injection 10 lac units
+6.2.1.6,Antibacterials,Cefadroxil,"P,S,T",Tablet 500 mg Tablet 100 mg Oral liquid 125 mg/5 mL (p)
+6.2.1.7,Antibacterials,Cefazolin,"P,S,T",Powder for Injection 500 mg Powder for Injection 1000 mg
+6.2.1.8,Antibacterials,Cefixime,"S,T",Tablet 200 mg Tablet 400 mg Oral liquid 50 mg/5 mL (p) Oral liquid 100 mg/5 mL (p)
+6.2.1.9,Antibacterials,Cefotaxime,"S,T",Powder for Injection 250 mg Powder for Injection 500 mg Powder for Injection 1000 mg
+6.2.1.10,Antibacterials,Ceftazidime,"S,T",Powder for Injection 250 mg Powder for Injection 1000 mg
+6.2.1.11,Antibacterials,Ceftriaxone,"S,T",Powder for Injection 250 mg Powder for Injection 500 mg Powder for Injection 1000 mg Powder for Injection 2000 mg
+6.2.1.12,Antibacterials,Cloxacillin,"P,S,T",Capsule 250 mg Capsule 500 mg Oral Liquid 125 mg/5 mL (p) Powder for Injection 250 mg Piperacillin (A) + Tazobactam (B) Powder for Injection 1000 mg (A) + 125 mg (B) Powder for Injection 2000 mg भारत का रािपत्र : असाधारण 71
+6.2.1.14,Antibacterials,Meropenem,T,Powder for Injection 500 mg (as trihydrate) Powder for Injection 1000 mg (as trihydrate) 6.2.2 - Other Antibacterials
+6.2.2.1,Antibacterials,Azithromycin,"P,S,T",Tablet 250 mg Tablet 500 mg Oral liquid 200 mg/5 mL (p) Powder for Injection 500 mg
+6.2.2.2,Antibacterials,Cefuroxime,"P,S,T",Tablet 500 mg Oral liquid 125 mg/ 5 mL (p) Injection 1500 mg
+6.2.2.3,Antibacterials,Ciprofloxacin,"P,S,T",Tablet 250 mg Tablet 500 mg Oral liquid 250 mg/ 5 mL (p) Injection 200 mg/ 100 mL
+6.2.2.4,Antibacterials,Clarithromycin,"S,T",Tablet 250 mg Tablet 500 mg Oral liquid 125 mg/5 mL (p)
+6.2.2.5,Antibacterials,Clindamycin,"P,S,T",Capsule 150 mg Capsule 300 mg Injection 150 mg /mL
+6.2.2.6,Antibacterials,Co-trimoxazole [Sulphamethoxazole (A) + Trimethoprim (B)],"P,S,T",Tablet 400 mg (A) + 80 mg (B) Tablet 800 mg (A) + 160 mg (B) Oral liquid 200 mg (A) + 40 mg (B)/5 mL (p)
+6.2.2.7,Antibacterials,Doxycycline,"P,S,T",Capsule 100 mg Dry Syrup 50 mg/5 mL (p) Power for Injection 100 mg
+6.2.2.8,Antibacterials,Gentamicin,"P,S,T",Injection 10 mg/mL Injection 40 mg/mL
+6.2.2.9,Antibacterials,Metronidazole,"P,S,T",Tablet 200 mg Tablet 400 mg Oral liquid 200 mg/5 mL (p) Injection 500 mg/100 mL
+6.2.2.10,Antibacterials,Nitrofurantoin,"P,S,T",Tablet 100 mg Oral liquid 25 mg/5 mL (p)
+6.2.2.11,Antibacterials,Phenoxymethyl penicillin,"P,S,T",Tablet 250 mg
+6.2.2.12,Antibacterials,Procaine Benzylpenicillin,"P,S,T",Powder for injection 1000 mg (=1 million IU)
+6.2.2.13,Antibacterials,Vancomycin,"S,T",Capsule 125 mg Capsule 250 mg Powder for Injection 250 mg Powder for Injection 500 mg Powder for Injection 1000 mg
+6.3.1,Antileprosy Medicines,Clofazimine,"P,S,T",Capsule 50 mg Capsule 100 mg
+6.3.2,Antileprosy Medicines,Dapsone,"P,S,T",Tablet 50 mg भारत का रािपत्र : असाधारण 73 Tablet 100 mg
+6.3.3,Antileprosy Medicines,Rifampicin,"P,S,T",Capsule 150 mg Capsule 300 mg
+6.4.1,Antituberculosis Medicines,Amikacin,"S,T",Injection 100 mg/mL Injection 250 mg/mL Injection 500 mg/mL
+6.4.2,Antituberculosis Medicines,Bedaquiline,T,Tablet 100 mg
+6.4.3,Antituberculosis Medicines,Clarithromycin,"S,T",Tablet 250 mg Tablet 500 mg Tablet 750 mg
+6.4.4,Antituberculosis Medicines,Clofazimine,"S,T",Capsule 50 mg Capsule 100 mg
+6.4.5,Antituberculosis Medicines,Cycloserine,"S,T",Capsule 125 mg Capsule 250 mg
+6.4.6,Antituberculosis Medicines,Delamanid,T,Tablet 50 mg
+6.4.7,Antituberculosis Medicines,Ethambutol,"P,S,T",Tablet 200 mg Tablet 400 mg Tablet 600 mg Tablet 800 mg
+6.4.8,Antituberculosis Medicines,Ethionamide,"S,T",Tablet 125 mg Tablet 250 mg
+6.4.9,Antituberculosis Medicines,Isoniazid,"P,S,T",Tablet 100 mg Tablet 300 mg Oral Liquid 50 mg/5 mL (p)
+6.4.10,Antituberculosis Medicines,Levofloxacin,"P,S,T",Tablet 250 mg Tablet 500 mg Tablet 750 mg Tablet 300 mg 74
+6.4.11,Antituberculosis Medicines,Linezolid,"P,S,T",Tablet 600 mg
+6.4.12,Antituberculosis Medicines,Moxifloxacin,"P,S,T",Tablet 400 mg
+6.4.13,Antituberculosis Medicines,Para- aminosalicylic acid,"S,T",Granules (As licensed)
+6.4.14,Antituberculosis Medicines,Pyrazinamide,"P,S,T",Tablet 500 mg Tablet 750 mg Tablet 1000 mg Tablet 1500 mg Oral liquid 250 mg/5 mL (p)
+6.4.15,Antituberculosis Medicines,Rifampicin,"P,S,T",Capsule 150 mg Capsule 300 mg Capsule 450 mg Capsule 600 mg Oral liquid 100 mg/ 5 mL (p)
+6.4.16,Antituberculosis Medicines,Streptomycin,"P,S,T",Powder for Injection 750 mg Powder for Injection 1000 mg
+6.5.1,Antifungal Medicines,Amphotericin B,"S,T",a) Amphotericin B (conventional) - Injection 50 mg/vial b) Lipid Amphotericin B - Injection 50 mg/vial c) Liposomal Amphotericin B - Injection 50 mg/vial
+6.5.2,Antifungal Medicines,Clotrimazole,"P,S,T",Pessary 100 mg
+6.5.3,Antifungal Medicines,Fluconazole,"P,S,T","Tablet 50 mg Tablet 100 mg Tablet 150 mg Tablet 200 mg Tablet 400 mg Oral liquid 50 mg/ 5 mL (p) भारत का रािपत्र : असाधारण 75 S,T Injection 200 mg / 100 mL"
+6.5.4,Antifungal Medicines,Griseofulvin,"P,S,T",Tablet 125 mg Tablet 250 mg Tablet 375 mg
+6.5.5,Antifungal Medicines,Itraconazole,"S,T",Capsule 100 mg Capsule 200 mg Oral liquid 10 mg/mL
+6.5.6,Antifungal Medicines,Mupirocin,"P,S,T",Ointment 2%
+6.5.7,Antifungal Medicines,Nystatin,"S,T",Pessary 1 Lac IU Oral Liquid 1 Lac IU/mL (p)
+6.5.8,Antifungal Medicines,Terbinafine,"P,S,T",Cream 1%
+6.6.1.1,Antiviral Medicines,Acyclovir,"P,S,T",Tablet 200 mg Tablet 400 mg Tablet 800 mg Powder for Injection 250 mg Powder for Injection 500 mg Oral liquid 400 mg/5 mL (p) 6.6.2 - Anti-cytomegalovirus (CMV) medicines
+6.6.2.1,Antiviral Medicines,Valganciclovir,"S,T",Tablet 450 mg Powder for oral solution 50 mg / mL
+6.7.1.1,Medicines used in the Management of HIV,Abacavir,"S,T",Tablet 60 mg (p) Tablet 300 mg
+6.7.1.2,Medicines used in the Management of HIV,Abacavir (A) + Lamivudine (B),"S,T",Tablet 60 mg (A) + 30 mg (B) (p) Tablet 600 mg (A) + 300 mg (B)
+6.7.1.3,Medicines used in the Management of HIV,Lamivudine,"S,T",Tablet 100 mg Tablet 150 mg
+6.7.1.4,Medicines used in the Management of HIV,Tenofovir Disproxil Fumarate (TDF),"S,T",Tablet 300 mg
+6.7.1.5,Medicines used in the Management of HIV,Tenofovir Disproxil Fumarate (A) + Lamivudine (B),"S,T",Tablet 300 mg (A) + 300 mg (B)
+6.7.1.6,Medicines used in the Management of HIV,Tenofovir Disproxil Fumarate (A) + Lamivudine (B) + Dolutegravir (C),"P,S,T",Tablet 300 mg (A) + 300 mg (B) + 50 mg (C)
+6.7.1.7,Medicines used in the Management of HIV,Tenofovir Disproxil Fumarate (A) + Lamivudine (B) + Efavirenz (C),"S,T",Tablet 300 mg (A) + 300 mg (B) + 600 mg (C)
+6.7.1.8,Medicines used in the Management of HIV,Zidovudine,"S,T",Tablet 300 mg Oral liquid 50 mg/5 mL (p)
+6.7.1.9,Medicines used in the Management of HIV,Zidovudine (A) + Lamivudine (B),"S,T",Tablet 60 mg (A) + 30 mg (B) (p) Tablet 300 mg (A) + 150 mg (B)
+6.7.1.10,Medicines used in the Management of HIV,Zidovudine (A) + Lamivudine (B) + Nevirapine (C),"S,T",Tablet 60 mg (A) + 30 mg (B) + 50 mg (C) (p) Tablet 300 mg (A) + 150 mg (B) + 200 mg (C)
+6.7.2.1,Medicines used in the Management of HIV,Efavirenz,"S,T",Tablet 200 mg (p) Tablet 600 mg भारत का रािपत्र : असाधारण 77
+6.7.2.2,Medicines used in the Management of HIV,Nevirapine,"P,S,T",Tablet 200 mg Dispersible Tablet 50 mg (p) Oral liquid 50 mg/ 5 mL (p)
+6.7.3.1,Medicines used in the Management of HIV,Dolutegravir,"S,T",Tablet 50 mg
+6.7.3.2,Medicines used in the Management of HIV,Raltegravir,"S,T",Tablet 400 mg
+6.7.4.1,Medicines used in the Management of HIV,Atazanavir (A) + Ritonavir (B),"S,T",Tablet 300 mg (A) + Tablet 100 mg (B)
+6.7.4.2,Medicines used in the Management of HIV,Darunavir,"S,T",Tablet 600 mg
+6.7.4.3,Medicines used in the Management of HIV,Darunavir (A) + Ritonavir (B),"S,T",Tablet 600 mg (A) + Tablet 100 mg (B)
+6.7.4.4,Medicines used in the Management of HIV,Lopinavir (A) + Ritonavir (B),"S,T",Tablet 100 mg (A) + 25 mg (B) Tablet 200 mg (A) + 50 mg (B) Oral Liquid 80 mg (A) + 20 mg (B) /mL (p) Capsule/ Sachet (containing pellets/granules) 40 mg (A) + 10 mg (B) (p)
+6.7.4.5,Medicines used in the Management of HIV,Ritonavir,"S,T",Tablet 100 mg
+6.7.5.1,Medicines used in the Management of HIV,Acyclovir,"P,S,T",Injection 250 mg
+6.7.5.2,Medicines used in the Management of HIV,Cefotaxime,"P,S,T",Injection 1000 mg
+6.7.5.3,Medicines used in the Management of HIV,Clindamycin,"P,S,T",Tablet 300 mg
+6.7.5.4,Medicines used in the Management of HIV,Clotrimazole,"P,S,T",Ointment 1 %
+6.7.5.5,Medicines used in the Management of HIV,Valganciclovir,"S,T",Tablet/Capsule 450 mg
+6.7.6.1,Medicines used in the Management of HIV,Azithromycin,"P,S,T",Tablet 1000 mg
+6.8.1,Medicines used in Hepatitis B and Hepatitis C,Daclatasvir,"S,T",Tablet 30 mg Tablet 60 mg
+6.8.2,Medicines used in Hepatitis B and Hepatitis C,Entecavir,"S,T",Tablet 0.5 mg Tablet 1 mg Oral liquid 0.05 mg/mL (p)
+6.8.3,Medicines used in Hepatitis B and Hepatitis C,Ribavirin,"S,T",Capsule 200 mg
+6.8.4,Medicines used in Hepatitis B and Hepatitis C,Sofosbuvir,"S,T",Tablet 400 mg
+6.8.5,Medicines used in Hepatitis B and Hepatitis C,Tenofovir Alafenamide Fumarate (TAF),"S,T",Tablet 25 mg
+6.8.6,Medicines used in Hepatitis B and Hepatitis C,Tenofovir Disproxil Fumarate (TDF),"S,T",Tablet 300 mg
+6.9.1.1,Antiprotozoal Medicines,Metronidazole,"P,S,T",Tablet 200 mg Tablet 400 mg Injection 500 mg/100 mL भारत का रािपत्र : असाधारण 79 Oral liquid 200 mg/5 mL (p)
+6.9.2.1,Antiprotozoal Medicines,Amphotericin B,"S,T",a) Amphotericin B (conventional) - Injection 50 mg b) Lipid Amphotericin B- Injection 50 mg c) Liposomal Amphotericin B - Injection 50 mg
+6.9.2.2,Antiprotozoal Medicines,Miltefosine,"P,S,T",Capsule 50 mg
+6.9.2.3,Antiprotozoal Medicines,Paromomycin,"P,S,T",Injection 375 mg/mL 6.9.3 - Antipneumocystosis and Antitoxoplasmosis Medicines
+6.9.3.1,Antiprotozoal Medicines,Clindamycin,"P,S,T",Capsule 150 mg Capsule 300 mg
+6.9.3.2,Antiprotozoal Medicines,Co-trimoxazole* [Sulphamethoxazole (A) + Trimethoprim (B)],"P,S,T",Tablet 400 mg (A) + 80 mg (B) Tablet 800 mg (A) + 160 mg (B) Oral liquid 200 mg (A) + 40 mg (B)/5 mL (p)
+6.10.1.1,Antimalarial Medicines,Artemether (A) + Lumefantrine (B),"P,S,T",Tablet 20 mg (A) + 120 mg (B) Tablet 40 mg (A) + 240 mg (B) Tablet 80 mg (A) + 480 mg (B) 80
+6.10.1.2,Antimalarial Medicines,Artesunate,"P,S,T",Powder for Injection 60 mg Powder for Injection 120 mg
+6.10.1.3,Antimalarial Medicines,Artesunate (A) + Sulphadoxine - Pyrimethamine (B),"P,S,T",Combi pack (A+B) 1 Tablet 25 mg (A) + 1 Tablet (250 mg + 12.5 mg) (B) 1 Tablet 50 mg (A) + 1 Tablet (500 mg + 25 mg) (B) 1 Tablet 100 mg (A) + 1 Tablet (750 mg + 37.5 mg) (B) 1 Tablet 150 mg (A) + 2 Tablet (500 mg + 25 mg) (B) 1 Tablet 200 mg (A) + 2 Tablet (750 mg + 37.5 mg) (B)
+6.10.1.4,Antimalarial Medicines,Chloroquine,"P,S,T",Tablet 150 mg Oral liquid 50 mg/5 mL
+6.10.1.5,Antimalarial Medicines,Clindamycin,"P,S,T",Capsule 150 mg Capsule 300 mg
+6.10.1.6,Antimalarial Medicines,Primaquine,"P,S,T",Tablet 2.5 mg Tablet 7.5 mg Tablet 15 mg
+6.10.1.7,Antimalarial Medicines,Quinine,"P,S,T",Tablet 300 mg Injection 300 mg/mL 6.10.2 - For prophylaxis
+6.10.2.1,Antimalarial Medicines,Doxycycline**#,"P,S,T",Capsule 100 mg Oral liquid 50 mg/ 5mL #for prophylaxis of P. vivax
+6.10.2.2,Antimalarial Medicines,Mefloquine#,T,"Tablet 250 mg #Only for use as chemoprophylaxis for long term travellers like military and travel troops, travelling from low endemic to high endemic area."
+7.1.3,Antineoplastic medicines,Actinomycin D,T,Powder for Injection 0.5 mg
+7.1.4,Antineoplastic medicines,All-trans retinoic acid,T,Capsule 10 mg
+7.1.5,Antineoplastic medicines,Arsenic trioxide,T,Injection 1mg/ mL
+7.1.6,Antineoplastic medicines,Bendamustine hydrochloride,T,Injection 25 mg/ vial Injection 100 mg/vial
+7.1.7,Antineoplastic medicines,Bleomycin,T,Powder for Injection 15 units
+7.1.8,Antineoplastic medicines,Bortezomib,T,Powder for Injection 2 mg
+7.1.9,Antineoplastic medicines,Calcium folinate,T,Tablet 15 mg Injection 3 mg/mL
+7.1.10,Antineoplastic medicines,Capecitabine,T,Tablet 500 mg
+7.1.11,Antineoplastic medicines,Carboplatin,T,Injection 10 mg/mL
+7.1.12,Antineoplastic medicines,Chlorambucil,T,Tablet 2 mg Tablet 5 mg
+7.1.13,Antineoplastic medicines,Cisplatin,T,Injection 1mg/mL
+7.1.14,Antineoplastic medicines,Cyclophosphamide,T,Tablet 50 mg Powder for Injection 500 mg
+7.1.15,Antineoplastic medicines,Cytosine arabinoside,T,Injection 100 mg/vial Injection 500 mg/vial Injection 1000 mg/vial
+7.1.16,Antineoplastic medicines,Dacarbazine,T,Powder for Injection 200 mg Powder for Injection 500 mg
+7.1.17,Antineoplastic medicines,Daunorubicin,T,Injection 5 mg/mL
+7.1.18,Antineoplastic medicines,Docetaxel,T,Powder for Injection 20 mg Powder for Injection 80 mg
+7.1.19,Antineoplastic medicines,Doxorubicin,T,Injection 2 mg/mL
+7.1.20,Antineoplastic medicines,Etoposide,T,Capsule 50 mg 82 Injection 20 mg/mL
+7.1.21,Antineoplastic medicines,Gefitinib,T,Tablet 250 mg
+7.1.22,Antineoplastic medicines,Gemcitabine,T,Powder for Injection 200 mg Powder for Injection 1000 mg
+7.1.23,Antineoplastic medicines,Hydroxyurea,T,Capsule 500 mg
+7.1.24,Antineoplastic medicines,Ifosfamide,T,Powder for Injection 1000 mg Powder for Injection 2000 mg
+7.1.25,Antineoplastic medicines,Imatinib,T,Tablet 100 mg Tablet 400 mg
+7.1.26,Antineoplastic medicines,Irinotecan HCl trihydrate,T,Solution for injection 20 mg/ mL
+7.1.27,Antineoplastic medicines,L-Asparaginase,T,Powder for Injection 5000 KU Powder for Injection 10000 KU
+7.1.28,Antineoplastic medicines,Lenalidomide,T,Capsule 5 mg Capsule 25 mg
+7.1.29,Antineoplastic medicines,Melphalan,T,Tablet 2 mg Tablet 5 mg
+7.1.30,Antineoplastic medicines,Methotrexate,"S,T",Tablet 2.5 mg Tablet 5 mg Tablet 10 mg Injection 50 mg/mL
+7.1.31,Antineoplastic medicines,Oxaliplatin,T,Injection 5 mg/mL in 10 mL vial Injection 5 mg/mL in 20 mL vial
+7.1.32,Antineoplastic medicines,Paclitaxel,T,Injection 30 mg/5 mL Injection 100 mg/16.7 mL
+7.1.33,Antineoplastic medicines,Rituximab,T,Injection 10 mg/mL
+7.1.34,Antineoplastic medicines,Temozolomide,T,Capsule 20 mg Capsule 100 mg Capsule 250 mg
+7.1.35,Antineoplastic medicines,Thalidomide,T,Capsule 50 mg Capsule 100 mg
+7.1.36,Antineoplastic medicines,Trastuzumab,T,Injection 440 mg/50 mL
+7.1.37,Antineoplastic medicines,Vinblastine,T,Injection 1 mg/mL
+7.1.38,Antineoplastic medicines,Vincristine,T,Injection 1 mg/mL भारत का रािपत्र : असाधारण 83
+7.2.1,Hormones and Anti-hormones used in Cancer Therapy,Bicalutamide,T,Tablet 50 mg
+7.2.2,Hormones and Anti-hormones used in Cancer Therapy,Letrozole,T,Tablet 2.5 mg
+7.2.3,Hormones and Anti-hormones used in Cancer Therapy,Leuprolide acetate,T,Powder for injection 3.75 mg Powder for injection 11.25 mg Powder for injection 22.5 mg
+7.2.4,Hormones and Anti-hormones used in Cancer Therapy,Prednisolone,"S,T",Tablet 10 mg Tablet 20 mg Tablet 40 mg Oral liquid 5 mg/5 mL (p) Oral liquid 15 mg/5 mL (p) Injection 20 mg/2 mL
+7.2.5,Hormones and Anti-hormones used in Cancer Therapy,Tamoxifen,T,Tablet 10 mg Tablet 20 mg
+7.3.1,Immunosuppressive Medicines,Azathioprine,T,Tablet 50 mg
+7.3.2,Immunosuppressive Medicines,Cyclosporine,T,Capsule 25 mg Capsule 50 mg Capsule 100 mg Oral liquid 100 mg/mL (p) Injection 50 mg/mL
+7.3.3,Immunosuppressive Medicines,Mycophenolate mofetil,T,Tablet 250 mg Tablet 500 mg
+7.3.4,Immunosuppressive Medicines,Tacrolimus,T,Capsule 0.5 mg Capsule 1 mg 84 Capsule 2 mg
+7.4.1,Medicines used in Palliative Care,Allopurinol,"S,T",Tablet 100 mg
+7.4.2,Medicines used in Palliative Care,Amitriptyline,"S,T",Tablet 10 mg Tablet 25 mg
+7.4.3,Medicines used in Palliative Care,Dexamethasone,"S,T",Tablet 0.5 mg Tablet 4 mg Injection 4 mg/mL
+7.4.4,Medicines used in Palliative Care,Diazepam,"S,T",Tablet 2 mg Tablet 5 mg Injection 5 mg/mL
+7.4.5,Medicines used in Palliative Care,Filgrastim,T,Injection 300 mcg
+7.4.6,Medicines used in Palliative Care,Fluoxetine,"S,T",Capsule 20 mg
+7.4.7,Medicines used in Palliative Care,Haloperidol,"S,T",Tablet 1.5 mg Tablet 5 mg Injection 5 mg/mL
+7.4.8,Medicines used in Palliative Care,Lactulose,"S,T",Oral liquid 10 g/15 mL
+7.4.9,Medicines used in Palliative Care,Loperamide,"S,T",Tablet 2 mg
+7.4.10,Medicines used in Palliative Care,Metoclopramide,"S,T",Tablet 10 mg Oral liquid 5 mg/5 mL (p) Injection 5 mg/mL
+7.4.11,Medicines used in Palliative Care,Mesna,T,Injection 100 mg/mL
+7.4.12,Medicines used in Palliative Care,Midazolam,"S,T",Injection 1 mg/mL
+7.4.13,Medicines used in Palliative Care,Morphine,"S,T",Tablet 10 mg Modified Release Tablet 30 mg
+7.4.14,Medicines used in Palliative Care,Ondansetron,"S,T",Tablet 4 mg Tablet 8 mg Oral liquid 2 mg/5 mL (p) Injection 2 mg/mL Metoclopramide formulations are also listed in
+7.4.15,Medicines used in Palliative Care,Tramadol,"S,T",Capsule 50 mg Capsule 100 mg Injection 50 mg/mL
+7.4.16,Medicines used in Palliative Care,Zoledronic acid,T,Powder for Injection 4 mg 86
+8.1.1,Antianaemia Medicines,Erythropoietin,"S,T",Injection 2000 IU/mL Injection 10000 IU/mL
+8.1.2,Antianaemia Medicines,Ferrous salts (a) Iron Dextran (b) Iron sorbitol citrate complex,"P,S,T",Tablet equivalent to 60 mg of elemental iron Injection 50 mg/mL Injection 50 mg/mL
+8.1.3,Antianaemia Medicines,Ferrous Salt (A)+ Folic acid (B),"P,S,T",Tablet 45 mg elemental iron (A) + 400 mcg (B) Tablet 100 mg elemental iron (A) + 500 mcg (B) Oral liquid 20 mg elemental iron (A) + 100 mcg/mL (B) (p)
+8.1.4,Antianaemia Medicines,Folic Acid,"P,S,T",Tablet 1 mg Tablet 5 mg
+8.1.5,Antianaemia Medicines,Hydroxocobalamin,"P,S,T",Injection 1 mg/mL
+8.1.6,Antianaemia Medicines,Hydroxyurea,"S,T",Capsule 500 mg
+8.1.7,Antianaemia Medicines,Iron sucrose,"S,T",Injection 20 mg/mL
+8.2.1,Medicines affecting Coagulation,Enoxaparin,"S,T",Injection 40 mg/ 0.4 mL Injection 60 mg/ 0.6 mL
+8.2.2,Medicines affecting Coagulation,Heparin,"S,T",Injection 1000 IU/mL Injection 5000 IU/mL
+8.2.3,Medicines affecting Coagulation,Phytomenadione (Vitamin K1),"P,S,T",Tablet 10 mg Injection 10 mg/mL
+8.2.4,Medicines affecting Coagulation,Protamine Sulphate,"S,T",Injection 10 mg/mL
+8.2.5,Medicines affecting Coagulation,Tranexamic acid,"P,S,T",Tablet 500 mg Injection 100 mg/mL भारत का रािपत्र : असाधारण 87
+8.2.6,Medicines affecting Coagulation,Warfarin,"S,T",Tablet 1 mg Tablet 2 mg Tablet 3 mg Tablet 5 mg
+9.1.1,,Fresh frozen plasma,"S,T",As licensed
+9.1.2,,Platelet rich plasma/ Platelet concentrates,"S,T",As licensed
+9.1.3,,Red blood cells/ Packed RBCs,"S,T",As licensed
+9.1.4,,Whole blood,"S,T",As licensed
+9.2.1,Plasma substitutes,Dextran-40,"S,T",Injection 10 %
+9.3.1,,Coagulation factor IX,"S,T",Powder for Injection 600 IU
+9.3.2,,Coagulation factor VIII,"S,T",Powder for Injection 250 IU Powder for Injection 500 IU 88
+9.3.3,,Cryoprecipitate,"S,T",As licensed
+10.1.1,Medicines used in Angina,Diltiazem,"P,S,T","Tablet 30 mg Tablet 60 mg Modified Release Tablet 180 mg S, T Injection 5 mg/mL"
+10.1.2,Medicines used in Angina,Glyceryl trinitrate,"P,S,T","Sublingual Tablet 0.5 mg S,T Injection 5 mg/mL"
+10.1.3,Medicines used in Angina,Isosorbide dinitrate,"P,S,T",Tablet 5 mg Tablet 10 mg
+10.1.4,Medicines used in Angina,Metoprolol,"P,S,T","Tablet 25 mg Tablet 50 mg Tablet 100 mg Modified Release Tablet 100 mg S,T Injection 1 mg/mL"
+10.2.1,Antiarrhythmic medicines,Adenosine,"S,T",Injection 3 mg/mL
+10.2.2,Antiarrhythmic medicines,Amiodarone,"S,T",Tablet 100 mg Tablet 200 mg Injection 50 mg/mL
+10.2.3,Antiarrhythmic medicines,Digoxin,"S,T",Tablet 0.25 mg Oral liquid 0.05 mg/mL Injection 0.25 mg/mL
+10.2.4,Antiarrhythmic medicines,Esmolol,"S,T",Injection 10 mg/mL
+10.2.5,Antiarrhythmic medicines,Lignocaine,"S,T",Injection 2%
+10.2.6,Antiarrhythmic medicines,Verapamil,"S,T",Tablet 40 mg Tablet 80 mg Injection 2.5 mg/ mL
+10.3.1,Antihypertensive Medicines,Amlodipine,"P,S,T",Tablet 2.5 mg Tablet 5 mg Tablet 10 mg भारत का रािपत्र : असाधारण 89
+10.3.2,Antihypertensive Medicines,Enalapril,"P,S,T",Tablet 2.5 mg Tablet 5 mg
+10.3.3,Antihypertensive Medicines,Hydrochlorothiazide,"P,S,T",Tablet 12.5 mg Tablet 25 mg
+10.3.4,Antihypertensive Medicines,Labetalol,"P,S,T","Tablet 50 mg Tablet 100 mg P,S,T Injection 5 mg/mL"
+10.3.5,Antihypertensive Medicines,Ramipril,"P,S,T",Tablet 2.5 mg Tablet 5 mg
+10.3.6,Antihypertensive Medicines,Sodium nitroprusside,"S,T",Injection 10 mg/mL
+10.3.7,Antihypertensive Medicines,Telmisartan,"P,S,T",Tablet 20 mg Tablet 40 mg Tablet 80 mg
+10.4.1,Medicines used in Shock and Heart failure,Digoxin,"S,T",Tablet 0.25 mg Oral liquid 0.05 mg/mL Injection 0.25 mg/mL
+10.4.2,Medicines used in Shock and Heart failure,Dobutamine,"S,T",Injection 50 mg/mL
+10.4.3,Medicines used in Shock and Heart failure,Dopamine,"S,T",Injection 40 mg/mL
+10.4.4,Medicines used in Shock and Heart failure,Noradrenaline,"S,T",Injection 2 mg/mL
+10.4.5,Medicines used in Shock and Heart failure,Spironolactone,"P,S,T",Tablet 25 mg Tablet 50 mg
+10.5.1,Antiplatelet and Antithrombotic Medicines,Acetylsalicylic acid,"P,S,T",Conventional/Effervescent/ Dispersible/ Enteric coated Tablets 150 mg Conventional/Effervescent/ Dispersible/ Enteric coated Tablets 325 mg Enteric coated Tablet 75 mg Enteric coated Tablet 100 mg 90
+10.5.2,Antiplatelet and Antithrombotic Medicines,Clopidogrel,"P,S,T",Tablet 75 mg Tablet 150 mg
+10.5.3,Antiplatelet and Antithrombotic Medicines,Dabigatran,"S,T",Tablet 110 mg Tablet 150 mg
+10.5.4,Antiplatelet and Antithrombotic Medicines,Enoxaparin,"S,T",Injection 40 mg/ 0.4 mL Injection 60 mg/ 0.6 mL
+10.5.5,Antiplatelet and Antithrombotic Medicines,Heparin,"S,T",Injection 1000 IU/mL Injection 5000 IU/mL
+10.5.6,Antiplatelet and Antithrombotic Medicines,Streptokinase,"S,T","Injection 750,000 IU Injection 15,00,000 IU"
+10.5.7,Antiplatelet and Antithrombotic Medicines,Tenecteplase,"S,T",Injection 30 mg/vial Injection 40 mg/vial
+10.6.1,Hypolipidemic Medicines,Atorvastatin,"P,S,T",Tablet 10 mg Tablet 20 mg Tablet 40 mg Tablet 80 mg
+11.1.1,Antifungal Medicines,Clotrimazole,"P,S,T",Cream 1 % Lotion 1 %
+11.2.1,,Framycetin,"P,S,T",Cream 1 %
+11.2.2,,Fusidic acid,"P,S,T",Cream 2 %
+11.2.3,,Silver sulphadiazine,"P,S,T",Cream 1 %
+11.3.1,Antiinflammatory and Antipruritic Medicines,Betamethasone valerate,"P,S,T",Cream 0.05 % Cream 0.1 %
+11.3.2,Antiinflammatory and Antipruritic Medicines,Calamine,"P,S,T",Lotion (As per IP)
+11.4.1,Keratolytic agents,Benzoyl peroxide,"P,S,T",Gel 2.5 % - 5 %
+11.4.2,Keratolytic agents,Coal tar (A) + Salicylic Acid (B),"P,S,T",Solution 1 % (A) + 3 % (B)
+11.4.3,Keratolytic agents,Podophyllin resin,"S,T",Solution 20 %
+11.4.4,Keratolytic agents,Salicylic acid,"P,S,T",Ointment 3-6 %
+11.5.1,Scabicides and Pediculicides,Permethrin,"P,S,T",Lotion 1 % Cream 5 %
+11.6.1,,Glycerin/glycerol (as mentioned in IP),"P,S,T",Topical
+12.1.1,Ophthalmic Medicines,Fluorescein,"S,T",Ophthalmic Strips
+12.1.2,Ophthalmic Medicines,Proparacaine,"S,T",Eye Drops 0.5% 92
+12.1.3,Ophthalmic Medicines,Tropicamide,"S,T",Eye drop 1 %
+12.2.1,Radiocontrast Media,Barium sulphate,"S,T",Oral Liquid 95% w/v
+12.2.2,Radiocontrast Media,Gadobenate dimeglumine,T,Injection 529 mg/mL
+12.2.3,Radiocontrast Media,Iohexol,"S,T",Injection 140 to 350 mg iodine/mL
+12.2.4,Radiocontrast Media,Meglumine diatrizoate,"S,T",Injection 60 % w/v Injection 76 % w/v
+13.1,,Haemodialysis fluid,"S,T",As licensed
+13.2,,Peritoneal dialysis solution,"S,T",As licensed
+14.1.1,,Chlorhexidine,"P,S,T",Solution 5% (Concentrate)
+14.1.2,,Ethyl alcohol (Denatured),"P,S,T",Solution 70%
+14.1.3,,Hydrogen peroxide,"P,S,T",Solution 6 %
+14.1.4,,Methylrosanilinium chloride (Gentian Violet),"P,S,T",Topical preparation 0.25% to 2%
+14.1.5,,Povidone iodine,"P,S,T",Solution 4 % to 10 %
+14.2.1,,Glutaraldehyde,"S,T",As Licensed
+14.2.2,,Potassium permanganate,"P,S,T",Crystals for topical solution
+15.1,,Furosemide,"P,S,T",Tablet 40 mg Oral liquid 10 mg/mL भारत का रािपत्र : असाधारण 93 Injection 10 mg/ mL
+15.2,,Hydrochlorothiazide,"P,S,T",Tablet 25 mg Tablet 50 mg
+15.3,,Mannitol,"P,S,T",Injection 10 % Injection 20 %
+15.4,,Spironolactone,"P,S,T",Tablet 25 mg Tablet 50 mg
+16.1,"Ear, Nose and Throat Medicines",Budesonide,"P,S,T",Nasal Spray 50 mcg/dose Nasal Spray 100 mcg/dose
+16.2,,Ciprofloxacin,"P,S,T",Drops 0.3 %
+16.3,"Ear, Nose and Throat Medicines",Clotrimazole,"P,S,T",Drops 1 %
+16.4,,Xylometazoline,"P,S,T",Nasal drops 0.05 % Nasal drops 0.1 %
+17.1.1,Antiulcer Medicines,Omeprazole,"P,S,T",Capsule 10 mg Capsule 20 mg Capsule 40 mg Powder for oral liquid 20 mg 94
+17.1.2,Antiulcer Medicines,Pantoprazole,"S,T",Injection 40 mg
+17.2.1,,Domperidone,"P,S,T",Tablet 10 mg Oral Liquid 1 mg/mL
+17.2.2,,Metoclopramide,"P,S,T",Tablet 10 mg Injection 5 mg/mL
+17.2.3,,Ondansetron,"S,T",Tablet 4 mg Oral Liquid 2 mg/5 mL (p) Injection 2 mg/ mL
+17.3.1,,5-aminosalicylic acid (Mesalazine/ Mesalaine),"S,T",Tablet 400 mg Suppository 500 mg Retention Enema
+17.4.1,,Dicyclomine,"P,S,T",Tablet 10 mg Oral Solution 10 mg/5mL Injection 10 mg/ mL
+17.4.2,,Hyoscine butyl bromide,"P,S,T",Tablet 100 mg Injection 20 mg/ mL
+17.5.1,,Bisacodyl,"P,S,T",Tablet 5 mg Suppository 5 mg
+17.5.2,,Ispaghula,"P,S,T",Granules/ Husk/ Powder
+17.5.3,,Lactulose,"S,T",Oral Liquid 10 g/15 mL भारत का रािपत्र : असाधारण 95
+17.6.1,,Oral rehydration salts,"P,S,T",As licensed
+17.6.2,,Zinc Sulphate,"P,S,T",Dispersible Tablet 20 mg
+17.7.1,,Somatostatin,T,Powder for Injection 3 mg
+18.1.1,Adrenal Hormones and Synthetic substitutes,Dexamethasone,"S,T",Tablet 0.5 mg Injection 4 mg/mL
+18.1.2,Adrenal Hormones and Synthetic substitutes,Fludrocortisone,"S,T",Tablet 0.1 mg
+18.1.3,Adrenal Hormones and Synthetic substitutes,Hydrocortisone,"P,S,T",Tablet 5 mg Tablet 10 mg Tablet 20 mg Powder for Injection 100 mg
+18.1.4,Adrenal Hormones and Synthetic substitutes,Methylprednisolone,"S,T",Injection 40mg/mL
+18.1.5,Adrenal Hormones and Synthetic substitutes,Prednisolone,"P,S,T",Tablet 20 mg Oral liquid 5 mg/5 mL (p) Oral liquid 15 mg/5 mL (p)
+18.2.1.1,,Ethinylestradiol (A)+ Levonorgestrel (B),"P,S,T",Tablet 0.03 mg (A) + Tablet 0.15 mg (B)
+18.2.1.2,,Levonorgestrel,"P,S,T",Tablet 0.75 mg Tablet 1.5 mg
+18.2.1.3,,Ormeloxifene (Centchroman),"P,S,T",Tablet 30 mg
+18.2.2.1,,Hormone releasing IUD,T,Contains 52 mg of Levonorgestrel
+18.2.2.2,,IUD containing Copper,"P,S,T",As licensed 18.2.3 - Barrier methods
+18.2.3.1,,Condom,"P,S,T","As Licensed-as per the standards of Drugs Rules, 1945"
+18.3.1.1,Medicines used in Diabetes Mellitus,Glimepiride,"P,S,T",Tablet 1 mg Tablet 2 mg
+18.3.1.2,Medicines used in Diabetes Mellitus,Insulin (Soluble),"P,S,T",Injection 40 IU/mL
+18.3.1.3,Medicines used in Diabetes Mellitus,Insulin Intermediate Acting (NPH),"P,S,T",Injection 40 IU/mL
+18.3.1.4,Medicines used in Diabetes Mellitus,Insulin Glargine,"P,S,T",Injection 100 IU/mL
+18.3.1.5,Medicines used in Diabetes Mellitus,Insulin Prem ix Injection 30:70 (Regular : NPH),"P,S,T",Injection 40 IU/mL भारत का रािपत्र : असाधारण 97
+18.3.1.6,Medicines used in Diabetes Mellitus,Metformin,"P,S,T",Tablet 500 mg Tablet 1000 mg Modified release Tablet 1000 mg
+18.3.1.7,Medicines used in Diabetes Mellitus,Teneligliptin,"P,S,T",Tablet 20 mg 18.3.2 - Medicines used to treat Hypoglycemia
+18.3.2.1,Medicines used in Diabetes Mellitus,Glucose,"P,S,T",Injection 25 %
+18.4.1,Ovulation Inducers,Clomiphene citrate,T,Tablet 50 mg Tablet 100 mg
+18.4.2,Ovulation Inducers,Human chorionic gonadotropin,"S,T",Injection 2000 IU Injection 5000 IU Injection 10000 IU
+18.5.1,Progestogens,Medroxyprogesterone acetate,"P,S,T",Tablet 5 mg Tablet 10 mg Injection 150 mg/ mL
+18.5.2,Progestogens,Norethisterone,"P,S,T",Tablet 5 mg
+18.6.1,Thyroid and Antithyroid Medicines,Carbimazole,"P,S,T",Tablet 5 mg Tablet 10 mg Tablet 20 mg
+18.6.2,Thyroid and Antithyroid Medicines,Levothyroxine,"P,S,T","Tablet 12.5 mcg to 150 mcg* (*Several strengths are available in market such as 12.5,25,50,62.5, 75, 88,100, 112mcg. Therefore, it was considered to give a range of available strengths)"
+19.1.1,Diagnostic agents,"Tuberculin, Purified Protein derivative","P,S,T",As Licensed
+19.2.1,Sera and Immunoglobulins (Liquid/ Lyophilized),Anti-rabies immunoglobulin,"P,S,T",As Licensed
+19.2.2,Sera and Immunoglobulins (Liquid/ Lyophilized),Anti-tetanus immunoglobulin,"P,S,T",As Licensed
+19.2.3,Sera and Immunoglobulins (Liquid/ Lyophilized),Anti-D immunoglobulin,"S,T",As Licensed
+19.2.4,Sera and Immunoglobulins (Liquid/ Lyophilized),Diphtheria antitoxin,"P,S,T",As Licensed
+19.2.5,Sera and Immunoglobulins (Liquid/ Lyophilized),Hepatitis B immunoglobulin,"S,T",As Licensed
+19.2.6,Sera and Immunoglobulins (Liquid/ Lyophilized),Human normal immunoglobulin,T,As Licensed
+19.2.7,Sera and Immunoglobulins (Liquid/ Lyophilized),Snake Venom Antiserum,"P,S,T",a) Soluble/ liquid polyvalent - As Licensed b) Lyophilized polyvalent - As Licensed
+19.3.1,,BCG vaccine,"P,S,T",As licensed
+19.3.2,,DPT+ Hib+ Hep B vaccine,"P,S,T",As licensed
+19.3.3,,DPT vaccine,"P,S,T",As licensed
+19.3.4,,Hepatitis B vaccine,"P,S,T",As licensed
+19.3.5,,Japanese encephalitis vaccine,"P,S,T",As licensed भारत का रािपत्र : असाधारण 99
+19.3.6,,Measles vaccine,"P,S,T",As licensed
+19.3.7,,Oral poliomyelitis vaccine,"P,S,T",As licensed
+19.3.8,,Rotavirus vaccine,"P,S,T",As licensed
+19.3.9,,Tetanus toxoid,"P,S,T",As licensed
+19.4.1,For Specific Group of Individuals,Rabies vaccine,"P,S,T",As licensed
+20.1,,Alprostadil,"S,T",Injection 0.5 mg/mL
+20.2,,Caffeine,"S,T",Oral liquid 20 mg/mL Injection 20 mg/mL
+20.3,,Surfactant,"S,T",Suspension for intratracheal instillation (As licensed)
+21.1.1,Anti-infective Medicines,Acyclovir,"P,S,T",Ointment 3%
+21.1.2,Anti-infective Medicines,Ciprofloxacin,"P,S,T",Drops 0.3% Ointment 0.3%
+21.1.3,Anti-infective Medicines,Natamycin,"P,S,T",Drops 5 %
+21.1.4,Anti-infective Medicines,Povidone iodine,"P,S,T",Drops 5 %
+21.2.1,Antiinflammatory Medicine,Prednisolone,"P,S,T",Drops 1 %
+21.3.1,Local Anaesthetic,Proparacaine,"P,S,T",Drops 0.5 %
+21.4.1,Miotics and Antiglaucoma Medicines,Acetazolamide,"P,S,T",Tablet 250 mg
+21.4.2,Miotics and Antiglaucoma Medicines,Latanoprost,"P,S,T",Drops 0.005 %
+21.4.3,Miotics and Antiglaucoma Medicines,Pilocarpine,"P,S,T",Drops 2 % Drops 4 %
+21.4.4,Miotics and Antiglaucoma Medicines,Timolol,"P,S,T",Drops 0.25 % Drops 0.5 %
+21.5.1,Mydriatics,Atropine,"P,S,T",Drops 1% Ointment 1%
+21.5.2,Mydriatics,Homatropine,"P,S,T",Drops 2%
+21.5.3,Mydriatics,Phenylephrine,"P,S,T",Drops 5 % Drops 10 %
+21.5.4,Mydriatics,Tropicamide,"P,S,T",Drops 1 %
+21.6.1,Miscellaneous,Carboxymethyl cellulose,"P,S,T",Drops 0.5% Drops 1%
+21.6.2,Miscellaneous,Hydroxypropyl methylcellulose,T,Injection 2%
+22.1.1,Oxytocics and Abortifacient,Dinoprostone,"S,T",Tablet 0.5 mg Gel 0.5 mg
+22.1.2,Oxytocics and Abortifacient,Methylergometrine,"P,S,T",Tablet 0.125 mg Injection 0.2 mg/mL
+22.1.3,Oxytocics and Abortifacient,Mifepristone,"P,S,T",Tablet 200 mg
+22.1.4,Oxytocics and Abortifacient,Misoprostol,"P,S,T",Tablet 100 mcg Tablet 200 mcg
+22.1.5,Oxytocics and Abortifacient,Oxytocin,"P,S,T",Injection 5 IU/mL Injection 10 IU/mL
+22.2.1,Medicines used in Preterm Labour,Betamethasone,"P,S,T",Injection 4 mg/mL 102
+22.2.2,Medicines used in Preterm Labour,Nifedipine,"S,T",Tablet 10 mg
+23.1.1,Medicines used in Psychotic Disorders,Clozapine,T,Tablet 25 mg Tablet 50 mg Tablet 100 mg
+23.1.2,Medicines used in Psychotic Disorders,Fluphenazine,"P,S,T",Injection 25 mg/mL
+23.1.3,Medicines used in Psychotic Disorders,Haloperidol,"S,T",Tablet 2 mg Tablet 5 mg Tablet 10 mg Tablet 20 mg Oral liquid 2 mg/5 mL Injection 5 mg/mL
+23.1.4,Medicines used in Psychotic Disorders,Risperidone,"P,S,T",Tablet 1 mg Tablet 2 mg Tablet 4 mg Oral liquid 1 mg/mL Injection (Long acting) 25 mg Injection (Long acting) 37.5 mg
+23.2.1.1,Medicines used in Mood Disorders,Amitriptyline,"P,S,T",Tablet 10 mg Tablet 25 mg Tablet 50 mg Tablet 75 mg
+23.2.1.2,Medicines used in Mood Disorders,Escitalopram,"P,S,T",Tablet 5 mg Tablet 10 mg Tablet 20 mg Capsule 10 mg भारत का रािपत्र : असाधारण 103
+23.2.1.3,Medicines used in Mood Disorders,Fluoxetine,"P,S,T",Capsule 20 mg Capsule 40 mg Capsule 60 mg 23.2.2 - Medicines used in Bipolar Disorders
+23.2.2.1,Medicines used in Mood Disorders,Lithium,"S,T",Tablet 300 mg
+23.2.2.2,Medicines used in Mood Disorders,Sodium valproate,"P,S,T",Tablet 200 mg Tablet 300 mg Tablet 500 mg Modified Release – Tablet 300 mg Tablet 500 mg
+23.2.2.3,Medicines used in Mood Disorders,Carbamazepine,"P,S,T",Tablet 100 mg Tablet 200 mg Tablet 400 mg Modified Release – Tablet 200 mg Tablet 400 mg Oral liquid 100 mg/5 mL (p)
+23.3.1,Medicines used in Generalized Anxiety and Sleep Disorders,Clonazepam,"P,S,T",Tablet 0.25 mg Tablet 0.5 mg Tablet 1 mg
+23.3.2,Medicines used in Generalized Anxiety and Sleep Disorders,Zolpidem,"P,S,T",Tablet 5 mg Tablet 10 mg
+23.4.1,,Clomipramine,"P,S,T",Capsule 10 mg Capsule 25 mg Capsule 75 mg
+23.4.2,,Fluoxetine,"S,T",Capsule 10 mg Capsule 20 mg Capsule 40 mg Capsule 60 mg
+23.5.1,,Buprenorphine,"P,S,T",Tablet (Sub-lingual) 0.4 mg
+23.5.2,,Buprenorphine (A) + Naloxone (B),"P,S,T",Tablet (Sub-lingual) 0.4 mg (A) + 0.1 mg (B) Tablet (Sub-lingual) 2 mg (A) + 0.5 mg (B)
+23.5.3,,Nicotine (for nicotine replacement therapy),"P,S,T",Oral Dosage forms 2 mg Oral Dosage forms 4 mg
+24.1.1,Antiasthmatic Medicines,Budesonide,"P,S,T",Inhalation (MDI/DPI) 100 mcg/dose Inhalation (MDI/DPI) 200 mcg/dose Respirator solution for use in nebulizer 0.5 mg/mL Respirator solution for use in nebulizer 1 mg/mL
+24.1.2,Antiasthmatic Medicines,Inhalation (MDI/DPI) 100 mcg (A) + 6 mcg (B) Inhalation (MDI/DPI) 200 mcg (A) भारत का रािपत्र : असाधारण 105 Budesonide (A) + Formoterol (B),"P,S,T",+ 6 mcg (B) Inhalation (MDI/DPI) 400 mcg (A) + 6 mcg (B)
+24.1.3,Antiasthmatic Medicines,Hydrocortisone,"P,S,T",Powder for Injection 100 mg Powder for Injection 200 mg
+24.1.4,Antiasthmatic Medicines,Ipratropium,"P,S,T",Inhalation (MDI/DPI) 20 mcg/dose Respirator solution for use in nebulizer 250 mcg/mL
+24.1.5,Antiasthmatic Medicines,Montelukast,"S,T",Tablet 4 mg Tablet 5 mg (including chewable tablets) Tablet 10 mg
+24.1.6,Antiasthmatic Medicines,Salbutamol,"P,S,T",Tablet 2 mg Tablet 4 mg Oral liquid 2 mg/5 mL Inhalation (MDI/DPI*) 100 mcg/dose Respirator Solution (Solution for Nebulizer 5 mg/mL)
+24.1.7,Antiasthmatic Medicines,Tiotropium,"P,S,T",Inhalation (MDI) 9 mcg/dose Inhalation (DPI) 18 mcg/dose MDI- Metered Dose Inhaler DPI- Dry Powder Inhaler
+25.1.1,,Glucose,"P,S,T",Injection 5 % Injection 10 % Injection 25 % Injection 50 %
+25.1.2,,Glucose(A) + Sodium chloride (B),"P,S,T",Injection 5% (A) + 0.9 % (B)
+25.1.3,,Oral rehydration salts,"P,S,T",As licensed
+25.1.4,,Potassium chloride,"P,S,T","Oral liquid 500 mg/5 mL 106 S,T Injection 150 mg/mL"
+25.1.5,,Ringer lactate,"P,S,T",Injection (as per IP)
+25.1.6,,Sodium bicarbonate,"P,S,T",Injection (as per IP)
+25.1.7,,Sodium chloride,"P,S,T","Injection 0.9% S,T Injection 3%"
+25.2.1,Miscellaneous,Water for Injection,"P,S,T",Injection
+26.1,,Ascorbic acid (Vitamin C),"P,S,T",Tablet 100 mg Tablet 500 mg
+26.2,,Calcium carbonate,"P,S,T",Tablet 625 mg (equivalent to elemental calcium 250 mg) Tablet 1250 mg (equivalent to elemental calcium 500 mg)
+26.3,Vitamins and minerals,Calcium gluconate,"P,S,T",Injection 100 mg/mL
+26.4,,Cholecalciferol,"P,S,T",Solid oral dosage form 1000 IU Solid oral dosage form 60000 IU Oral liquid 400 IU/mL
+26.5,,Pyridoxine,"P,S,T",Tablet 10 mg Tablet 50 mg Tablet 100 mg
+26.6,,Riboflavin,"P,S,T",Tablet 10 mg
+26.7,,Thiamine,"P,S,T",Tablet 100 mg Injection 100 mg/mL Capsule/Tablet 50000 IU (including Chewable Tablet) Oral liquid 100000 IU/mL Injection 50000 भारत का रािपत्र : असाधारण 107
+26.8,,Vitamin A,"P,S,T",IU/mL
+27.1,,Dexamethasone,"P,S,T",Tablet 0.5 mg Tablet 2 mg Tablet 4 mg Oral liquid 0.5 mg/5 mL (p) Injection 4 mg/mL
+27.2,,Enoxaparin,"S,T",Injection 40 mg/ 0.4 mL Injection 60 mg/ 0.6 mL
+27.3,,Methylprednisolone,"S,T",Injection 40 mg/mL
+27.4,,Paracetamol,"P,S,T",Tablet 500 mg Tablet 650 mg Oral liquid 120 mg/5 mL (p) Oral Liquid 125 mg/5 mL (p) Oral Liquid 250 mg/5 mL (p)
+27.5,,Oxygen,"P,S,T",As licensed for medical purpose

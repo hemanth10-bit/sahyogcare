@@ -226,3 +226,10 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** sending the whole SOAP note to the pharmacy (breaks the access matrix); letting the system suggest a substitute when stock is out (S10); diarising a whole consultation (not needed for dictation)
 - **Agent was wrong about:** in the first draft of the set one case expected the medicine "BP tablet" while the transcript said "blood pressure tablet"; the structural test that checks the answer key against its own transcript caught it
 - **Evals / tests added:** `evals/sets/w3.jsonl` (40 cases) and 7 structural tests; the cases themselves cannot be run until the scribe exists
+
+## NLEM 2022 medicine list from an Indian government source
+- **Agent proposed:** take India's National List of Essential Medicines (a government notification) as the formulary candidate, keep the raw PDF out of git, commit only a derived CSV with a transform, tests and an inventory note on source, date, hash and licence
+- **Accepted:** pending human review
+- **Rejected, and why:** the ABDM ICD-10 value set (only 7 sample codes); SNOMED CT and the Indian Pharmacopoeia (need licences, not ours to download); third-party Jan Aushadhi price lists (no official file reached)
+- **Agent was wrong about:** (1) the first parser found 341 rows and then 364 because it assumed numbers like 1.2.1 and missed four-level ones like 18.3.1.6, so metformin and azithromycin were missing, which a spot-check of common drugs caught; (2) while writing the inventory I typed a placeholder in the place of the file's SHA-256 and had to replace it with the real hash
+- **Evals / tests added:** `data/transforms/tests/test_nlem.py` (parser on a sample incl. glued sub-headings and four-level numbers; committed CSV has unique numbers, at least 370 names, key molecules, valid levels, no page-header junk)

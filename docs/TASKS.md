@@ -139,3 +139,4 @@ Acceptance criteria from PRD §5 pass as tests · eval cases added · trace visi
 - [x] Patient "My appointments" (Lane 1/5): `GET /appointments`, `web/my-appointments.html`; tests `api/tests/test_appointments.py` (incl. scope: fails with the patient filter removed) and `web/tests/test_browser_appointments.py`. Not built: cancel or reschedule by the patient, reminders, marking visits attended.
 
 - [~] W3 scribe (outside Core, owner-requested 2026-11-05): ADR-20 and `evals/sets/w3.jsonl` (40 cases) done; next, in order: migration (doctor link, prescription lines, outbox, seed stock), doctor and pharmacist roles, graph with grounding check and stock flags, review and sign, pharmacy desk, patient view of the signed note, then speech-to-text.
+- [x] Public medicine reference (Lane 2): NLEM 2022 as CSV with transform and tests; inventory recorded. Not done: official-source verification, a formulary table seeded from it for the scribe, brand-to-molecule mapping.
