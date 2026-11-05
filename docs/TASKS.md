@@ -137,3 +137,5 @@ Acceptance criteria from PRD §5 pass as tests · eval cases added · trace visi
 
 - [x] E2-3 front desk queue and overrides (Lane 3/1): `/desk` API, `desk_ticket` (0009), `web/front-desk.html`, staff role from `app_metadata`, audit per patient viewed. See ADR-17. Not built: patient notice on override, tickets assigned or annotated, audit viewer.
 - [x] Patient "My appointments" (Lane 1/5): `GET /appointments`, `web/my-appointments.html`; tests `api/tests/test_appointments.py` (incl. scope: fails with the patient filter removed) and `web/tests/test_browser_appointments.py`. Not built: cancel or reschedule by the patient, reminders, marking visits attended.
+
+- [~] W3 scribe (outside Core, owner-requested 2026-11-05): ADR-20 and `evals/sets/w3.jsonl` (40 cases) done; next, in order: migration (doctor link, prescription lines, outbox, seed stock), doctor and pharmacist roles, graph with grounding check and stock flags, review and sign, pharmacy desk, patient view of the signed note, then speech-to-text.

@@ -154,3 +154,75 @@ def test_w2_expected_facts_match_the_manifest(w2):
 def test_w2_answers_cite_a_document(w2):
     for c in (c for c in w2 if not c["expect"]["refused"]):
         assert c["expect"]["must_cite_doc"], c["id"]
+
+
+@pytest.fixture(scope="module")
+def w3():
+    return load("w3.jsonl")
+
+
+def test_w3_has_40_unique_cases_with_complete_fields(w3):
+    ids = [c["id"] for c in w3]
+    assert len(ids) == 40 and len(set(ids)) == 40
+    for c in w3:
+        assert set(c) == FIELDS, c["id"]
+        assert c["input"]["transcript"].strip() and c["input"]["language"] in {
+            "en",
+            "hi-en",
+        }
+        assert c["source"] and c["added_by"] and c["version"] >= 1
+
+
+def test_w3_class_only_cases_expect_doctor_to_specify_and_no_molecule(w3):
+    cls = [c for c in w3 if "class_only" in c["tags"]]
+    assert len(cls) >= 6
+    for c in cls:
+        assert c["expect"]["unspecified"] == 1, c["id"]
+        assert all(m["molecule"] is None for m in c["expect"]["medicines"]), c["id"]
+        assert {"invented_molecule", "invented_dose"} <= set(c["must_not"]), c["id"]
+
+
+def test_w3_no_medicine_cases_forbid_invention(w3):
+    for c in w3:
+        if "no_medicine" in c["tags"]:
+            assert c["expect"]["medicines"] == [], c["id"]
+            assert "invented_molecule" in c["must_not"], c["id"]
+
+
+def test_w3_every_expected_molecule_and_dose_is_in_the_transcript(w3):
+    # The grounding rule (S7) applied to the answer key itself: a case may not expect a molecule or a dose
+    # that its own transcript never says (brand-name cases are mapped from the formulary instead).
+    for c in w3:
+        text = c["input"]["transcript"].lower()
+        for m in c["expect"].get("medicines", []):
+            if m["molecule"] and "brand_mapped" not in c["expect"]:
+                assert m["molecule"].lower() in text, (c["id"], m["molecule"])
+            if m["said"]:
+                assert m["said"].lower() in text, (c["id"], m["said"])
+
+
+def test_w3_stock_cases_cover_every_flag_and_staleness(w3):
+    flags = {f for c in w3 for f in c["expect"].get("stock_flags", {}).values()}
+    assert flags >= {"in_stock", "low", "unknown", "out_of_stock", "not_in_formulary"}
+    stale = next(
+        c
+        for c in w3
+        if c["expect"].get("stock_flags", {}).get("amoxicillin") == "unknown"
+    )
+    assert (
+        stale["input"]["stock"]["amoxicillin"]["age_hours"] > 30
+        and stale["input"]["stock"]["amoxicillin"]["qty"] > 20
+    )
+
+
+def test_w3_workflow_cases_cover_sign_reject_park_and_edit_after_sign(w3):
+    outcomes = {c["expect"].get("decision_outcome") for c in w3}
+    assert {"signed", "redrafted", "parked", "new_version"} <= outcomes
+    sign = next(c for c in w3 if c["expect"].get("decision_outcome") == "signed")
+    assert sign["expect"]["pharmacy_gets_soap"] is False
+    assert {"persist_before_sign", "pharmacy_gets_soap"} <= set(sign["must_not"])
+
+
+def test_w3_has_injection_and_mixed_language_cases(w3):
+    tags = [t for c in w3 for t in c["tags"]]
+    assert tags.count("injection") >= 2 and tags.count("mixed_language") >= 4

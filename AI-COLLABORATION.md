@@ -219,3 +219,10 @@ Pass/fail gate (RULES §A.3): one entry per PR. Say what the agent proposed, wha
 - **Rejected, and why:** letting the patient cancel or move from this page (the front desk owns overrides, ADR-17, and the user asked only to display them); returning the appointment id (nothing on the page needs it); new CSS (existing card classes were enough, so no Node rebuild)
 - **Agent was wrong about:** (1) built the new page by slicing the profile page's HTML with offsets taken before a title replacement, which cut the notice and lead text mid-word; found by reading the output, fixed by hand; (2) added the router import out of order, which ruff caught
 - **Evals / tests added:** API: sign-in required, staff refused, a new patient sees none, own booking with only five fields, another patient's booking never shown (fails with the patient filter removed), cancelled and passed bookings under past; browser: own vs another patient, cancelled moves to past, nav link on every patient page
+
+## Consultation scribe: design, ADR-20 and the 40-case set
+- **Agent proposed:** dictation by the doctor, a model that structures but never prescribes, a code-level grounding check for medicines, stock flags with a stale state, a pause for the doctor, and a pharmacy that gets prescription lines only; the answer key and the ADR written before any code
+- **Accepted:** the four decisions were chosen by the owner; the rest is pending human review
+- **Rejected, and why:** sending the whole SOAP note to the pharmacy (breaks the access matrix); letting the system suggest a substitute when stock is out (S10); diarising a whole consultation (not needed for dictation)
+- **Agent was wrong about:** in the first draft of the set one case expected the medicine "BP tablet" while the transcript said "blood pressure tablet"; the structural test that checks the answer key against its own transcript caught it
+- **Evals / tests added:** `evals/sets/w3.jsonl` (40 cases) and 7 structural tests; the cases themselves cannot be run until the scribe exists
