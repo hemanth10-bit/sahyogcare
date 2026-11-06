@@ -4,17 +4,21 @@ Every write needs an Idempotency-Key. Roles are separate: each router takes its 
 doctor token cannot open the pharmacy or the front desk, and the reverse. No route logs or echoes transcript text.
 """
 
+import logging
 import uuid
 from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Header, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 from services.agent.db import conn
 
 from . import service
 from .service import ScribeError
+
+log = logging.getLogger("sahyog.scribe")
 
 Key = Annotated[str | None, Header(alias="Idempotency-Key", max_length=128)]
 
@@ -214,6 +218,48 @@ def build_doctor_router(get_doctor: Callable[..., Any]) -> APIRouter:
             )
         )
 
+    @router.post("/notes/{note_id}/send-to-pharmacy")
+    def send_to_pharmacy(
+        note_id: str,
+        request: Request,
+        doc: Annotated[Any, Depends(get_doctor)],
+        idempotency_key: Key = None,
+    ):
+        _need_key(idempotency_key)
+
+        def go():
+            with conn() as c:
+                return service.send_to_pharmacy(
+                    c, doc.doctor_id, _uid(note_id), doc.user_id, _trace(request)
+                )
+
+        return guard(go)
+
+    @router.post("/transcribe")
+    async def transcribe(request: Request, doc: Annotated[Any, Depends(get_doctor)]):
+        """One chunk of dictation (raw audio body) in, text out. The audio is not stored; the text is not
+        logged. The doctor reads and corrects it before it becomes the transcript."""
+        from api.errors import ApiError
+        from services.agent.stt import MAX_AUDIO_BYTES, get_transcriber
+
+        audio = await request.body()
+        if not audio:
+            raise ApiError(422, "invalid_request", "No audio received.")
+        if len(audio) > MAX_AUDIO_BYTES:
+            raise ApiError(
+                413, "too_large", "That recording is too long. Send shorter pieces."
+            )
+        try:
+            text = await run_in_threadpool(get_transcriber().transcribe, audio)
+        except Exception:  # noqa: BLE001 - provider detail stays out of the response and the log
+            log.error("speech to text failed trace=%s", _trace(request))
+            raise ApiError(
+                502,
+                "stt_unavailable",
+                "Speech to text is not available. Type or paste the transcript.",
+            ) from None
+        return {"text": text}
+
     @router.post("/notes/{note_id}/sign")
     def sign(
         note_id: str,
@@ -270,6 +316,8 @@ def build_pharmacy_router(get_pharmacist: Callable[..., Any]) -> APIRouter:
 
         return handler
 
+    router.post("/lines/{rx_id}/confirm")(act("confirmed"))
+    router.post("/lines/{rx_id}/decline")(act("declined"))
     router.post("/lines/{rx_id}/dispense")(act("dispensed"))
     router.post("/lines/{rx_id}/substitute")(act("substituted"))
     router.post("/lines/{rx_id}/unavailable")(act("unavailable"))

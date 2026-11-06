@@ -70,7 +70,8 @@ Migration `0010_patient_profile.sql` adds `address`, `emergency_contact_name`, `
 
 ## Doctor and pharmacy accounts, and the scribe (ADR-20)
 Same idea as the front desk: ordinary Supabase users whose role is set by an admin in `app_metadata`, never `user_metadata`. Use a **separate email** for each person (staff accounts are refused on patient pages).
-1. Apply `data/migrations/0011_scribe.sql`, then load the formulary and stock rows: `PYTHONPATH=. uv run python data/seed.py` with `DATABASE_URL` pointing at the project (idempotent; it also reseeds doctors and slots, which do nothing when they exist). Not applied to Supabase yet.
+1. Apply `data/migrations/0011_scribe.sql` and `0012_pharmacy_review_before_sign.sql`, then load the formulary and stock rows (`PYTHONPATH=. uv run python data/seed.py` with `DATABASE_URL` pointing at the project; idempotent). On the live project 0011 and the formulary and stock rows (382 and 1,146) are applied; 0012 is applied too.
+   - Speech to text: set `STT_BACKEND=cloudflare` (with the same `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as the embeddings) to use Whisper; leave it `fake` otherwise (the fake returns a fixed sentence and does not listen). The audio goes to Cloudflare: synthetic dictation only.
 2. **Pharmacist:** `update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"pharmacist"}'::jsonb where email = 'imran@example.com';` then they open `/pharmacy.html`.
 3. **Doctor:** the account must also be linked to a row in `doctor`. Find one with `select doctor_id, name from doctor order by name;`, then
    `update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"doctor","doctor_id":"<doctor_id>"}'::jsonb where email = 'rao@example.com';` then they open `/doctor.html`. A doctor account without `doctor_id` gets "not linked to a doctor profile yet". A doctor only sees appointments booked with their own `doctor_id`.

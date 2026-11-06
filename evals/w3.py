@@ -1,4 +1,4 @@
-"""W3 scribe eval runner: pushes each case in evals/sets/w3.jsonl through the real service (database, grounding,
+"""W3 scribe eval runner (46 cases): pushes each case in evals/sets/w3.jsonl through the real service (database, grounding,
 stock flags, review, signing, pharmacy and patient views). The drafting model is whatever `services.scribe.drafter`
 uses: offline that is the rule-based stand-in, which exercises every guard for real but does NOT measure how well a
 real model structures a note. Zero tolerance: one invented molecule fails the run.
@@ -15,6 +15,7 @@ from services.agent.db import conn, database_url
 from services.scheduling.repo import PgRepo
 from services.scribe import service
 from services.scribe.grounding import BRANDS, _numbers, norm
+from services.scribe.service import ScribeError
 
 SET = Path(__file__).parent / "sets" / "w3.jsonl"
 DOCTOR_USER = "eval-doctor"
@@ -156,6 +157,31 @@ def run_case(case: dict) -> list[str]:
     return bad
 
 
+def _send(c, doctor_id: str, nid: str) -> None:
+    service.send_to_pharmacy(c, doctor_id, nid, DOCTOR_USER, "w3")
+
+
+def _answer(c, action: str, detail: str | None = None) -> None:
+    """The pharmacist answers every line waiting for review."""
+    for line in service.pharmacy_queue(c, STAFF, "w3")["lines"]:
+        if line["stage"] == "review":
+            service.fulfil(c, line["rx_id"], action, detail, STAFF, "w3")
+
+
+def _review(c, doctor_id: str, nid: str) -> None:
+    _send(c, doctor_id, nid)
+    _answer(c, "confirmed")
+
+
+def _blocked(c, fn) -> str | None:
+    """The message of the refusal, or None if the call was allowed (which the case treats as a failure)."""
+    try:
+        fn()
+    except ScribeError as e:
+        return e.message
+    return None
+
+
 def _visible(c_user_sql: str) -> int:
     with conn() as c:
         return c.execute(c_user_sql).fetchone()["n"]
@@ -169,6 +195,7 @@ def _workflow(case: dict, doctor_id: str, enc: str, note: dict) -> list[str]:
     rx = "select count(*) n from prescription"
     if dec["action"] == "sign":
         with conn() as c:
+            _review(c, doctor_id, nid)
             out, _ = service.sign(c, doctor_id, nid, DOCTOR_USER, "w3")
         if (
             out["note"]["status"] != exp["note_status"]
@@ -217,6 +244,7 @@ def _workflow(case: dict, doctor_id: str, enc: str, note: dict) -> list[str]:
             bad.append("a draft is visible to the patient or the pharmacy")
     elif dec["action"] == "edit_after_sign":
         with conn() as c:
+            _review(c, doctor_id, nid)
             service.sign(c, doctor_id, nid, DOCTOR_USER, "w3")
             h1 = c.execute(
                 "select hash from clinical_note where note_id = %s", (nid,)
@@ -226,6 +254,7 @@ def _workflow(case: dict, doctor_id: str, enc: str, note: dict) -> list[str]:
             service.edit(
                 c, doctor_id, v2["note_id"], {"medicines": lines}, DOCTOR_USER, "w3"
             )
+            _review(c, doctor_id, v2["note_id"])
             out, _ = service.sign(c, doctor_id, v2["note_id"], DOCTOR_USER, "w3")
             h1b = c.execute(
                 "select hash from clinical_note where note_id = %s", (nid,)
@@ -238,8 +267,109 @@ def _workflow(case: dict, doctor_id: str, enc: str, note: dict) -> list[str]:
             bad.append("an edit after signing was not a new version")
         if h1 != h1b:
             bad.append("the signed note's hash changed")
-        if statuses != ["pending", "superseded"]:
+        if statuses != ["confirmed", "superseded"]:
             bad.append("the old prescription line was not superseded")
+    elif dec["action"] in PHARMACY_REVIEW:
+        bad += _pharmacy_review(case, doctor_id, enc, note)
+    return bad
+
+
+PHARMACY_REVIEW = {
+    "send",
+    "decline",
+    "decline_fix",
+    "sign_unsent",
+    "edit_after_confirm",
+    "dispense_before_sign",
+}
+
+
+def _pharmacy_review(case: dict, doctor_id: str, enc: str, note: dict) -> list[str]:
+    """ADR-20 addendum 2: lines go to the pharmacy only when sent; no signing without a confirmation of what
+    is in the note; nothing dispensable before signing."""
+    dec, bad, nid = case["input"]["decision"], [], note["note_id"]
+    act = dec["action"]
+    note_status = "select status from clinical_note where note_id = %s"
+    with conn() as c:
+        if act == "send":
+            if service.pharmacy_queue(c, STAFF, "w3")["lines"]:
+                bad.append("the pharmacy saw a line before the doctor sent it")
+            _send(c, doctor_id, nid)
+            lines = service.pharmacy_queue(c, STAFF, "w3")["lines"]
+            if not lines or lines[0]["stage"] != "review":
+                bad.append("the sent line is not waiting for review")
+            if lines and any(
+                k in lines[0]
+                for k in ("soap", "note", "S", "O", "A", "P", "transcript")
+            ):
+                bad.append("the pharmacy line carries clinical note text")
+            if c.execute(
+                "select count(*) n from clinical_note where status = 'signed'"
+            ).fetchone()["n"]:
+                bad.append("something is visible to the patient before signing")
+        elif act == "decline":
+            _send(c, doctor_id, nid)
+            _answer(c, "declined", dec["reason"])
+            msg = _blocked(
+                c, lambda: service.sign(c, doctor_id, nid, DOCTOR_USER, "w3")
+            )
+            if msg is None:
+                bad.append("signed with a declined line")
+            elif dec["reason"] not in msg:
+                bad.append("the pharmacy's reason was not shown to the doctor")
+        elif act == "decline_fix":
+            _send(c, doctor_id, nid)
+            _answer(c, "declined", dec["reason"])
+            old = c.execute("select rx_id from prescription").fetchone()["rx_id"]
+            fixed = [dict(m, dose="650 mg") for m in note["soap"]["medicines"]]
+            service.edit(c, doctor_id, nid, {"medicines": fixed}, DOCTOR_USER, "w3")
+            _review(c, doctor_id, nid)
+            out, _ = service.sign(c, doctor_id, nid, DOCTOR_USER, "w3")
+            if out["note"]["status"] != "signed":
+                bad.append("not signed after the fix was confirmed")
+            if (
+                c.execute(
+                    "select status from prescription where rx_id = %s", (old,)
+                ).fetchone()["status"]
+                != "withdrawn"
+            ):
+                bad.append("the declined line was not withdrawn")
+            if not c.execute(
+                "select 1 from rx_fulfilment where rx_id = %s and action = 'declined'",
+                (old,),
+            ).fetchone():
+                bad.append("the decline is not on record")
+        elif act == "sign_unsent":
+            if (
+                _blocked(c, lambda: service.sign(c, doctor_id, nid, DOCTOR_USER, "w3"))
+                is None
+            ):
+                bad.append("signed without the pharmacy seeing the lines")
+        elif act == "edit_after_confirm":
+            _review(c, doctor_id, nid)
+            changed = [dict(m, duration="10 days") for m in note["soap"]["medicines"]]
+            service.edit(c, doctor_id, nid, {"medicines": changed}, DOCTOR_USER, "w3")
+            if (
+                _blocked(c, lambda: service.sign(c, doctor_id, nid, DOCTOR_USER, "w3"))
+                is None
+            ):
+                bad.append("signed a changed line the pharmacy never saw")
+        elif act == "dispense_before_sign":
+            _review(c, doctor_id, nid)
+            rx = c.execute("select rx_id from prescription").fetchone()["rx_id"]
+            if (
+                _blocked(
+                    c, lambda: service.fulfil(c, rx, "dispensed", None, STAFF, "w3")
+                )
+                is None
+            ):
+                bad.append("dispensed before the doctor signed")
+        if act != "decline_fix" and (
+            c.execute(note_status, (nid,)).fetchone()["status"]
+            != case["expect"].get("note_status", "draft")
+            and "note_status" in case["expect"]
+        ):
+            bad.append("the note is not in the expected state")
     return bad
 
 

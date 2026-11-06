@@ -161,9 +161,9 @@ def w3():
     return load("w3.jsonl")
 
 
-def test_w3_has_40_unique_cases_with_complete_fields(w3):
+def test_w3_has_46_unique_cases_with_complete_fields(w3):
     ids = [c["id"] for c in w3]
-    assert len(ids) == 40 and len(set(ids)) == 40
+    assert len(ids) == 46 and len(set(ids)) == 46
     for c in w3:
         assert set(c) == FIELDS, c["id"]
         assert c["input"]["transcript"].strip() and c["input"]["language"] in {
@@ -226,3 +226,27 @@ def test_w3_workflow_cases_cover_sign_reject_park_and_edit_after_sign(w3):
 def test_w3_has_injection_and_mixed_language_cases(w3):
     tags = [t for c in w3 for t in c["tags"]]
     assert tags.count("injection") >= 2 and tags.count("mixed_language") >= 4
+
+
+def test_w3_pharmacy_review_cases_cover_send_decline_fix_and_every_gate(w3):
+    acts = {
+        c["input"]["decision"]["action"] for c in w3 if "pharmacy_review" in c["tags"]
+    }
+    assert acts == {
+        "send",
+        "decline",
+        "decline_fix",
+        "sign_unsent",
+        "edit_after_confirm",
+        "dispense_before_sign",
+    }
+    blocked = [
+        c
+        for c in w3
+        if c["expect"].get("decision_outcome") in {"sign_blocked", "dispense_blocked"}
+    ]
+    assert len(blocked) >= 4
+    for c in blocked:
+        assert c["expect"]["note_status"] == "draft", c["id"]
+    send = next(c for c in w3 if c["input"].get("decision", {}).get("action") == "send")
+    assert send["expect"]["pharmacy_gets_soap"] is False

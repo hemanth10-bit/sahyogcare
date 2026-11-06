@@ -1,4 +1,4 @@
-"""Runs the 40 W3 cases through the real scribe service against the local database (offline drafter)."""
+"""Runs the 46 W3 cases through the real scribe service against the local database (offline drafter)."""
 
 import os
 

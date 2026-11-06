@@ -124,7 +124,22 @@ def visit(web, db, text=PARACETAMOL, doctor="doc-rao"):
     return enc, r.json(), appt
 
 
-def sign(web, note_id, doctor="doc-rao"):
+def review(web, note_id, doctor="doc-rao"):
+    """The doctor sends the lines and the pharmacist confirms every one (ADR-20 addendum 2)."""
+    r = web.post(f"/scribe/notes/{note_id}/send-to-pharmacy", headers=h(doctor))
+    if r.status_code == 200:
+        for line in web.get("/pharmacy/queue", headers=h("rx-imran")).json()["lines"]:
+            if line["stage"] == "review":
+                c = web.post(
+                    f"/pharmacy/lines/{line['rx_id']}/confirm", headers=h("rx-imran")
+                )
+                assert c.status_code == 200, c.text
+    return r
+
+
+def sign(web, note_id, doctor="doc-rao", reviewed=True):
+    if reviewed:
+        review(web, note_id, doctor)
     return web.post(f"/scribe/notes/{note_id}/sign", headers=h(doctor))
 
 
@@ -229,6 +244,7 @@ def test_writes_need_an_idempotency_key(web, db):
     nid = v["note"]["note_id"]
     for path, body in [
         ("/scribe/encounters", {"appt_id": appt}),
+        (f"/scribe/notes/{nid}/send-to-pharmacy", None),
         (f"/scribe/encounters/{enc}/transcript", {"text": "abc def"}),
         (f"/scribe/notes/{nid}/edit", {"S": ["x"]}),
         (f"/scribe/notes/{nid}/reject", {"comment": "no"}),
@@ -357,9 +373,14 @@ def test_the_pharmacist_decides_substitutions_and_the_system_never_does(web, db)
     sign(web, v["note"]["note_id"])
     (line,) = web.get("/pharmacy/queue", headers=h("rx-imran")).json()["lines"]
     assert (
-        line["stock"]["flag"] == "out_of_stock" and line["status"] == "pending"
+        line["stock"]["flag"] == "out_of_stock" and line["status"] == "confirmed"
     )  # flagged, nothing applied
-    assert db.execute("select count(*) from rx_fulfilment").fetchone()[0] == 0
+    assert (
+        db.execute(
+            "select count(*) from rx_fulfilment where action in ('dispensed', 'substituted', 'unavailable')"
+        ).fetchone()[0]
+        == 0
+    )
     rx = line["rx_id"]
     assert (
         web.post(
@@ -415,7 +436,7 @@ def test_amending_a_signed_note_makes_a_new_version_and_supersedes_old_lines(web
         == hash1
     )  # untouched
     lines = web.get("/pharmacy/queue", headers=h("rx-imran")).json()["lines"]
-    assert sorted(x["status"] for x in lines) == ["pending", "superseded"]
+    assert sorted(x["status"] for x in lines) == ["confirmed", "superseded"]
     (vis,) = web.get("/visits", headers=h("asha")).json()["visits"]
     assert vis["version"] == 2 and vis["medicines"][0]["duration"] == "3 days"
 
@@ -427,3 +448,246 @@ def test_a_patient_sees_only_their_own_visits(web, db):
     assert len(web.get("/visits", headers=h("asha")).json()["visits"]) == 1
     patient_id(web, db, "ravi")
     assert web.get("/visits", headers=h("ravi")).json() == {"visits": []}
+
+
+# ------------------------------------------------------------------ pharmacy reviews before the doctor signs
+def queue(web):
+    return web.get("/pharmacy/queue", headers=h("rx-imran")).json()["lines"]
+
+
+def send(web, note_id):
+    return web.post(f"/scribe/notes/{note_id}/send-to-pharmacy", headers=h("doc-rao"))
+
+
+def test_the_pharmacy_sees_lines_only_after_send_and_never_the_note(web, db):
+    _, v, _ = visit(web, db)
+    nid = v["note"]["note_id"]
+    assert queue(web) == []  # a draft is private until the doctor sends it
+    r = send(web, nid)
+    assert r.status_code == 200
+    assert r.json()["note"]["soap"]["medicines"][0]["pharmacy"]["state"] == "waiting"
+    (line,) = queue(web)
+    assert line["stage"] == "review" and line["molecule"] == "paracetamol"
+    assert not (
+        {"soap", "note", "S", "O", "A", "P", "transcript", "tests_ordered"} & set(line)
+    )
+    assert web.get("/visits", headers=h("asha")).json() == {"visits": []}  # S5, patient
+
+
+def test_signing_needs_every_line_confirmed_by_the_pharmacy(web, db):
+    _, v, _ = visit(web, db)
+    nid = v["note"]["note_id"]
+    r = sign(web, nid, reviewed=False)  # never sent
+    assert r.status_code == 409 and "not been sent" in r.json()["error"]["message"]
+    send(web, nid)
+    r = sign(web, nid, reviewed=False)  # sent, not answered
+    assert r.status_code == 409 and "not answered" in r.json()["error"]["message"]
+    assert (
+        db.execute("select status from clinical_note").fetchone()[0] == "draft"
+    )  # nothing final
+    (line,) = queue(web)
+    assert (
+        web.post(
+            f"/pharmacy/lines/{line['rx_id']}/confirm", headers=h("rx-imran")
+        ).status_code
+        == 200
+    )
+    assert sign(web, nid, reviewed=False).status_code == 200
+
+
+def test_a_declined_line_blocks_signing_until_the_doctor_changes_it_and_it_is_confirmed(
+    web, db
+):
+    _, v, _ = visit(web, db)
+    nid = v["note"]["note_id"]
+    send(web, nid)
+    (line,) = queue(web)
+    rx = line["rx_id"]
+    assert (
+        web.post(
+            f"/pharmacy/lines/{rx}/decline", json={}, headers=h("rx-imran")
+        ).status_code
+        == 422
+    )  # a reason is required
+    d = web.post(
+        f"/pharmacy/lines/{rx}/decline",
+        json={"detail": "Only the 650 mg tablet is stocked"},
+        headers=h("rx-imran"),
+    )
+    assert d.status_code == 200
+    n = web.get(f"/scribe/encounters/{v['encounter_id']}", headers=h("doc-rao")).json()[
+        "note"
+    ]
+    ph = n["soap"]["medicines"][0]["pharmacy"]
+    assert ph["state"] == "declined" and "650" in ph["reason"]
+    r = sign(web, nid, reviewed=False)
+    assert r.status_code == 409 and "declined" in r.json()["error"]["message"]
+
+    # the doctor decides the change (S10: nobody else rewrites a line), then sends again
+    med = dict(n["soap"]["medicines"][0], dose="650 mg")
+    e = web.post(
+        f"/scribe/notes/{nid}/edit", json={"medicines": [med]}, headers=h("doc-rao")
+    )
+    assert e.json()["note"]["soap"]["medicines"][0]["pharmacy"]["state"] == "not_sent"
+    assert (
+        sign(web, nid, reviewed=False).status_code == 409
+    )  # the new dose was never sent
+    assert send(web, nid).status_code == 200
+    (new,) = queue(web)
+    assert new["dose"] == "650 mg" and new["rx_id"] != rx  # the old line is gone
+    web.post(f"/pharmacy/lines/{new['rx_id']}/confirm", headers=h("rx-imran"))
+    assert sign(web, nid, reviewed=False).status_code == 200
+    assert (
+        db.execute(
+            "select status from prescription where rx_id = %s", (rx,)
+        ).fetchone()[0]
+        == "withdrawn"
+    )  # the old line is closed...
+    assert db.execute(
+        "select action, detail from rx_fulfilment where rx_id = %s", (rx,)
+    ).fetchone() == (
+        "declined",
+        "Only the 650 mg tablet is stocked",
+    )  # ...and the decline is on record
+
+
+def test_editing_a_confirmed_line_means_the_pharmacy_must_see_it_again(web, db):
+    """The doctor cannot sign something the pharmacy never reviewed: a changed line is a new line."""
+    _, v, _ = visit(web, db)
+    nid = v["note"]["note_id"]
+    review(web, nid)
+    n = web.get(f"/scribe/encounters/{v['encounter_id']}", headers=h("doc-rao")).json()[
+        "note"
+    ]
+    assert n["ready_to_sign"] is True
+    med = dict(n["soap"]["medicines"][0], duration="10 days")
+    web.post(
+        f"/scribe/notes/{nid}/edit", json={"medicines": [med]}, headers=h("doc-rao")
+    )
+    r = sign(web, nid, reviewed=False)
+    assert r.status_code == 409
+    assert (
+        db.execute(
+            "select count(*) from prescription where status = 'confirmed'"
+        ).fetchone()[0]
+        == 1
+    )  # the old confirmation exists but no longer matches the note
+    send(web, nid)  # withdraws the old line, proposes the new one
+    assert sorted(
+        x[0] for x in db.execute("select status from prescription").fetchall()
+    ) == ["proposed", "withdrawn"]
+
+
+def test_a_confirmed_line_is_not_dispensable_until_the_doctor_signs(web, db):
+    _, v, _ = visit(web, db)
+    nid = v["note"]["note_id"]
+    review(web, nid)
+    assert queue(web) == []  # answered, and not yet dispensable
+    rx = db.execute("select rx_id from prescription").fetchone()[0]
+    r = web.post(f"/pharmacy/lines/{rx}/dispense", headers=h("rx-imran"))
+    assert r.status_code == 409 and "not signed" in r.json()["error"]["message"]
+    assert sign(web, nid, reviewed=False).status_code == 200
+    (line,) = queue(web)
+    assert line["stage"] == "dispense"
+    assert (
+        web.post(f"/pharmacy/lines/{rx}/dispense", headers=h("rx-imran")).status_code
+        == 200
+    )
+
+
+def test_a_line_removed_after_sending_is_withdrawn_and_cannot_be_confirmed(web, db):
+    _, v, _ = visit(web, db)
+    nid = v["note"]["note_id"]
+    send(web, nid)
+    (line,) = queue(web)
+    web.post(f"/scribe/notes/{nid}/edit", json={"medicines": []}, headers=h("doc-rao"))
+    assert send(web, nid).status_code == 409  # nothing left to send
+    assert (
+        db.execute("select status from prescription").fetchone()[0] == "proposed"
+    )  # still open until the doctor signs or sends again
+    assert sign(web, nid, reviewed=False).status_code == 200  # no lines: signs freely
+    assert db.execute("select status from prescription").fetchone()[0] == "withdrawn"
+    r = web.post(f"/pharmacy/lines/{line['rx_id']}/confirm", headers=h("rx-imran"))
+    assert r.status_code == 409  # the doctor took it back
+
+
+def test_the_pharmacy_cannot_review_what_the_doctor_has_not_sent(web, db):
+    visit(web, db)
+    assert (
+        web.post(
+            f"/pharmacy/lines/{uuid.uuid4()}/confirm", headers=h("rx-imran")
+        ).status_code
+        == 404
+    )
+    for role in ("doc-rao", "staff-desk", "asha"):  # only a pharmacist
+        r = web.post(f"/pharmacy/lines/{uuid.uuid4()}/confirm", headers=h(role))
+        assert r.status_code in (401, 403), role
+
+
+def test_a_line_that_still_says_doctor_to_specify_cannot_be_sent(web, db):
+    _, v, _ = visit(web, db, text="Plan: an antibiotic for five days.")
+    r = send(web, v["note"]["note_id"])
+    assert r.status_code == 409 and "doctor to specify" in r.json()["error"]["message"]
+    assert queue(web) == []
+
+
+# ------------------------------------------------------------------ speech to text
+def test_dictation_audio_becomes_text_and_is_never_stored(web, db, monkeypatch):
+    seen = []
+
+    class Stub:
+        def transcribe(self, audio):
+            seen.append(len(audio))
+            return "Plan: paracetamol 500 milligram twice a day."
+
+    monkeypatch.setattr("services.agent.stt.get_transcriber", lambda: Stub())
+    visit(web, db)  # links doc-rao to a doctor profile
+    r = web.post(
+        "/scribe/transcribe",
+        content=b"\x1a\x45audio-bytes",
+        headers=h("doc-rao", key=False),
+    )
+    assert r.status_code == 200 and r.json() == {
+        "text": "Plan: paracetamol 500 milligram twice a day."
+    }
+    assert seen == [len(b"\x1a\x45audio-bytes")]
+    # nothing about the audio or its text reached the database
+    assert (
+        db.execute(
+            "select count(*) from encounter where transcript like '%twice a day%'"
+        ).fetchone()[0]
+        == 0
+    )
+
+
+def test_dictation_rejects_empty_oversized_and_other_roles(web, db, monkeypatch):
+    visit(web, db)
+    assert (
+        web.post(
+            "/scribe/transcribe", content=b"", headers=h("doc-rao", key=False)
+        ).status_code
+        == 422
+    )
+    big = b"0" * 3_000_001
+    assert (
+        web.post(
+            "/scribe/transcribe", content=big, headers=h("doc-rao", key=False)
+        ).status_code
+        == 413
+    )
+    for who in ("rx-imran", "staff-desk", "asha"):
+        r = web.post("/scribe/transcribe", content=b"abc", headers=h(who, key=False))
+        assert r.status_code in (401, 403), who
+
+
+def test_a_speech_service_failure_says_to_type_instead_and_leaks_nothing(
+    web, db, monkeypatch
+):
+    class Broken:
+        def transcribe(self, audio):
+            raise RuntimeError("https://secret.example/token=abc")
+
+    monkeypatch.setattr("services.agent.stt.get_transcriber", lambda: Broken())
+    visit(web, db)
+    r = web.post("/scribe/transcribe", content=b"abc", headers=h("doc-rao", key=False))
+    assert r.status_code == 502 and "secret" not in r.text and "Type or paste" in r.text
