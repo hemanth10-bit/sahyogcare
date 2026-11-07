@@ -691,3 +691,100 @@ def test_a_speech_service_failure_says_to_type_instead_and_leaks_nothing(
     visit(web, db)
     r = web.post("/scribe/transcribe", content=b"abc", headers=h("doc-rao", key=False))
     assert r.status_code == 502 and "secret" not in r.text and "Type or paste" in r.text
+
+
+# ------------------------------------------------------------------ observability (ADR-21): counts and codes, never text
+@pytest.fixture
+def spans():
+    import json as _json
+
+    from langfuse import Langfuse
+    from opentelemetry.sdk.trace.export.in_memory_span_exporter import (
+        InMemorySpanExporter,
+    )
+
+    from services.agent import tracing
+
+    exp = InMemorySpanExporter()
+    client = Langfuse(
+        public_key="pk-" + uuid.uuid4().hex,
+        secret_key="sk-test",
+        base_url="http://127.0.0.1:9",
+        span_exporter=exp,
+        tracing_enabled=True,
+    )
+    tracing.configure(client)
+
+    def got():
+        client.flush()
+        return exp.get_finished_spans()
+
+    got.dump = lambda: _json.dumps(
+        [[x.name, dict(x.attributes)] for x in got()], default=str
+    )
+    yield got
+    tracing.reset()
+
+
+def meta(span) -> dict:
+    import json as _json
+
+    pre = "langfuse.observation.metadata."
+    return {
+        k[len(pre) :]: _json.loads(v)
+        for k, v in span.attributes.items()
+        if k.startswith(pre)
+    }
+
+
+def test_the_scribe_flow_traces_each_guard_as_counts_and_codes_only(web, db, spans):
+    _, v, _ = visit(web, db)
+    nid = v["note"]["note_id"]
+    sign(web, nid, reviewed=False)  # blocked: never sent
+    review(web, nid)
+    assert sign(web, nid, reviewed=False).status_code == 200
+    by_name = {}
+    for sp in spans():
+        by_name.setdefault(sp.name, []).append(sp)
+    assert meta(by_name["scribe.grounded"][0]) == {
+        "lines": 1,
+        "warnings": 0,
+        "unspecified": 0,
+    }
+    assert meta(by_name["scribe.sign_blocked"][0]) == {"code": "not_sent"}
+    assert meta(by_name["scribe.sent_to_pharmacy"][0]) == {"lines": 1}
+    assert meta(by_name["pharmacy.answer"][0]) == {"action": "confirmed"}
+    # the guard events sit inside the request's own trace
+    roots = {x.context.span_id for x in spans() if x.name == "http.request"}
+    assert all(x.parent.span_id in roots for x in by_name["scribe.sign_blocked"])
+    dump = spans.dump()
+    for word in (
+        "tonsillitis",
+        "paracetamol",
+        "Sore throat",
+        "500",
+        "complete blood count",
+        "Asha",
+        "asha",
+    ):
+        assert word not in dump, word
+
+
+def test_a_class_only_line_is_counted_not_named(web, db, spans):
+    visit(web, db, text="Plan: an antibiotic for five days.")
+    (g,) = [x for x in spans() if x.name == "scribe.grounded"]
+    assert meta(g)["unspecified"] == 1
+    assert "antibiotic" not in spans.dump()
+
+
+def test_the_speech_route_traces_sizes_not_audio_or_text(web, db, spans, monkeypatch):
+    class Stub:
+        def transcribe(self, audio):
+            return "Plan: warfarin five milligram nightly for Meera."
+
+    monkeypatch.setattr("services.agent.stt.get_transcriber", lambda: Stub())
+    visit(web, db)
+    web.post("/scribe/transcribe", content=b"x" * 1234, headers=h("doc-rao", key=False))
+    (t,) = [x for x in spans() if x.name == "stt.transcribe"]
+    assert meta(t) == {"audio_bytes": 1234, "outcome": "ok", "text_chars": 48}
+    assert "warfarin" not in spans.dump() and "Meera" not in spans.dump()

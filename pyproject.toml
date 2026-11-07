@@ -18,6 +18,7 @@ dependencies = [
     # already in the lock transitively; named here because the adapter and file uploads import them directly
     "httpx==0.28.1",
     "python-multipart==0.0.32",
+    "langfuse==5.0.4",  # ADR-21: traces, metadata only; a no-op without LANGFUSE_* keys
 ]
 
 # Not imported by the app today (or only on paths that do not run on Vercel). Kept out of the default
@@ -26,7 +27,7 @@ dependencies = [
 [project.optional-dependencies]
 ocr = ["pytesseract==0.3.13"]          # local and Docker only: needs the tesseract binary
 phi = ["presidio-analyzer==2.2.366"]   # planned PHI tagging; ingest uses regex rules today
-tracing = ["langfuse==5.0.4"]          # planned; no code imports it yet
+tracing = ["langfuse==5.0.4"]          # alias: langfuse is in the default install now (ADR-21)
 
 [dependency-groups]
 dev = [

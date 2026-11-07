@@ -15,6 +15,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from data.transforms.nlem import medicine_id
+from services.agent import tracing
 
 from . import drafter, notify
 from .grounding import display_name, ground
@@ -147,6 +148,13 @@ def _make_draft(transcript: str, trace_id: str, comment: str | None = None) -> d
     # the doctor's rejection comment is the doctor's own words ("dose is 200 milligram"), so it may ground a value
     lines, warnings = ground(
         f"{transcript} {comment}" if comment else transcript, d.medicines
+    )
+    # counts only: no transcript, no medicine names (ADR-21)
+    tracing.event(
+        "scribe.grounded",
+        lines=len(lines),
+        warnings=len(warnings),
+        unspecified=sum(1 for m in lines if m["status"] != "ok"),
     )
     return _soap_from(d, lines, warnings)
 
@@ -430,6 +438,7 @@ def send_to_pharmacy(
             ),
         )
         sent += 1
+    tracing.event("scribe.sent_to_pharmacy", lines=sent)
     _audit(
         c,
         "doctor",
@@ -441,17 +450,23 @@ def send_to_pharmacy(
     return view(c, doctor_id, str(n["encounter_id"]))
 
 
-def _unsignable(c, note_id: str, meds: list[dict]) -> str | None:
-    """Why the note cannot be signed yet, or None. Every current line needs a matching confirmed line."""
+def _unsignable(c, note_id: str, meds: list[dict]) -> tuple[str, str] | None:
+    """(code, message) for why the note cannot be signed yet, or None. Every current line needs a matching confirmed line."""
     for m, ph in zip(meds, _pharmacy_states(c, note_id, meds), strict=True):
         name = display_name(m)
         if ph["state"] == "declined":
             why = f" Reason: {ph['reason']}" if ph["reason"] else ""
-            return f"The pharmacy declined {name}.{why} Change or remove it, then send it again."
+            return (
+                "declined",
+                f"The pharmacy declined {name}.{why} Change or remove it, then send it again.",
+            )
         if ph["state"] == "waiting":
-            return f"The pharmacy has not answered for {name} yet."
+            return "waiting", f"The pharmacy has not answered for {name} yet."
         if ph["state"] == "not_sent":
-            return f"{name} has not been sent to the pharmacy. Send it and wait for the answer."
+            return (
+                "not_sent",
+                f"{name} has not been sent to the pharmacy. Send it and wait for the answer.",
+            )
     return None
 
 
@@ -465,14 +480,16 @@ def sign(
         return view(c, doctor_id, enc), None
     soap = n["soap_json"]
     if any(m["status"] != "ok" or not m.get("molecule") for m in soap["medicines"]):
+        tracing.event("scribe.sign_blocked", code="unspecified")
         raise ScribeError(
             409,
             "conflict",
             f"A medicine line still says {SPECIFY}. Name the medicine or remove the line before signing.",
         )
-    why = _unsignable(c, note_id, soap["medicines"])
-    if why:
-        raise ScribeError(409, "conflict", why)
+    blocked = _unsignable(c, note_id, soap["medicines"])
+    if blocked:
+        tracing.event("scribe.sign_blocked", code=blocked[0])
+        raise ScribeError(409, "conflict", blocked[1])
     e = _own_encounter(c, doctor_id, enc)
     signed_at = datetime.now(UTC)
     canon = json.dumps(
@@ -665,6 +682,7 @@ def fulfil(
         "insert into rx_fulfilment (rx_id, action, detail, staff_id) values (%s, %s, %s, %s)",
         (rx_id, action, detail[:200] or None, staff_id),
     )
+    tracing.event("pharmacy.answer", action=action)
     _audit(c, "pharmacist", staff_id, f"pharmacy_{action}", f"rx:{rx_id}", trace_id)
     return {"status": action}
 

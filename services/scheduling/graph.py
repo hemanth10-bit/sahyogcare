@@ -16,6 +16,8 @@ from langchain_core.runnables import RunnableConfig
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
+from services.agent import tracing
+
 from . import notify
 from .redflags import check_red_flags, er_handoff_message
 from .repo import IdempotencyConflict, Repo, SlotUnavailable
@@ -98,6 +100,8 @@ def build_graph(
     def red_flag(state: W1State) -> dict:
         res = check_red_flags(" ".join(state.get("turns", [])))
         sticky = bool(state.get("red_flag"))  # once flagged, a session stays flagged
+        if res.flagged:  # rule ids only, never what the patient typed (ADR-21)
+            tracing.event("w1.red_flag", rule_ids=list(res.rule_ids), crisis=bool(res.crisis))
         return {
             "steps": ["red_flag"],
             "red_flag": res.flagged or sticky,

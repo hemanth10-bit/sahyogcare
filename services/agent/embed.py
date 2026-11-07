@@ -6,6 +6,8 @@ from typing import Protocol
 
 import httpx
 
+from . import tracing
+
 DIMS = 1024
 
 
@@ -38,6 +40,12 @@ class CloudflareEmbedder:
         self.http = http or httpx.Client()
 
     def embed(self, texts: list[str]) -> list[list[float]]:
+        with tracing.observation("embed", as_type="embedding", model=self.MODEL, texts=len(texts)) as obs:
+            vecs = self._embed(texts)
+            obs.set(outcome="ok", dims=DIMS)
+            return vecs
+
+    def _embed(self, texts: list[str]) -> list[list[float]]:
         r = self.http.post(
             f"https://api.cloudflare.com/client/v4/accounts/{self.account}/ai/run/{self.MODEL}",
             json={"text": texts}, headers={"Authorization": f"Bearer {self.token}"}, timeout=30)

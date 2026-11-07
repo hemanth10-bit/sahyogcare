@@ -18,6 +18,7 @@ from api.auth import auth_mode, get_identity, get_patient_id, get_staff, issue_t
 from api.errors import ApiError, install_handlers
 from api.profile import build_profile_router
 from api.profile import load as load_profile
+from api.trace_middleware import TracingMiddleware
 from services.agent.db import database_url
 
 log = logging.getLogger("sahyog.api")
@@ -94,6 +95,9 @@ def create_app() -> FastAPI:
         ],
         expose_headers=["X-Trace-Id"],
     )
+
+    # inside the trace middleware below (which sets the trace id) and outside the routes (ADR-21)
+    app.add_middleware(TracingMiddleware)
 
     @app.middleware("http")
     async def trace(request: Request, call_next):

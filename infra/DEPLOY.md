@@ -77,3 +77,12 @@ Same idea as the front desk: ordinary Supabase users whose role is set by an adm
    `update auth.users set raw_app_meta_data = coalesce(raw_app_meta_data, '{}'::jsonb) || '{"role":"doctor","doctor_id":"<doctor_id>"}'::jsonb where email = 'rao@example.com';` then they open `/doctor.html`. A doctor account without `doctor_id` gets "not linked to a doctor profile yet". A doctor only sees appointments booked with their own `doctor_id`.
 4. The three staff roles never mix: a doctor cannot open the front desk or the pharmacy, and the reverse.
 5. The deployed scribe uses the real model when `LLM_BACKEND=openrouter`; otherwise the offline stand-in drafter runs. Real-model drafting has not been run or measured yet.
+
+
+## Tracing with Langfuse (ADR-21)
+Metadata only: request route and status, model, outcome, tokens, cost, guard events as counts and codes. Never a prompt, transcript, name or note text. Synthetic data only until the scrubber exists, because the traces live on Langfuse's servers.
+1. Create a project at https://cloud.langfuse.com (EU) or https://us.cloud.langfuse.com (US) and copy its public and secret keys. Keep them out of chat and the repo.
+2. Vercel -> Settings -> Environment Variables: `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, and `LANGFUSE_HOST` (the US URL only if you chose the US region). Add them to Production and Preview as needed, then redeploy. Setting `TRACING=off` switches tracing off without removing the keys.
+3. Locally: put the same three in `.env`, then `uv run --env-file .env python -m services.agent.tracing` sends one test trace (it prints no keys). Look for `tracing.check` in the project.
+4. Find a request's trace: take the `X-Trace-Id` response header; the Langfuse trace id is derived from it deterministically, and the `http.request` span carries the route and status.
+A traced request waits for one flush to Langfuse before it returns (a serverless instance can freeze right after the response), so it adds a little latency; `TRACING=off` removes it.

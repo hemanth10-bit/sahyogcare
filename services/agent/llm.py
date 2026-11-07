@@ -13,6 +13,8 @@ from typing import Protocol
 import httpx
 from pydantic import BaseModel, ValidationError
 
+from . import tracing
+
 log = logging.getLogger("sahyog.llm")
 
 
@@ -59,10 +61,13 @@ class FakeLLMClient:
 
     def complete(self, prompt: str, schema: type[BaseModel], *, trace_id: str, timeout_s: float = 20) -> BaseModel:
         self.calls.append((trace_id, schema.__name__))
-        for needle, resp in self.canned.items():
-            if needle in prompt:
-                return resp if isinstance(resp, schema) else schema.model_validate(resp)
-        return schema_defaults(schema)
+        with tracing.observation(f"llm.{schema.__name__}", as_type="generation", trace_id=trace_id, model="fake") as obs:
+            for needle, resp in self.canned.items():
+                if needle in prompt:
+                    obs.set(outcome="ok", canned=True)
+                    return resp if isinstance(resp, schema) else schema.model_validate(resp)
+            obs.set(outcome="defaults", canned=False)
+            return schema_defaults(schema)
 
 
 class DailyCap:
@@ -98,6 +103,13 @@ class OpenRouterClient:
         self.retries = retries
 
     def complete(self, prompt: str, schema: type[BaseModel], *, trace_id: str, timeout_s: float = 20) -> BaseModel:
+        # the trace records the model, outcome, tokens and cost: never the prompt or the answer (ADR-21)
+        with tracing.observation(
+            f"llm.{schema.__name__}", as_type="generation", trace_id=trace_id, model=self.model or None
+        ) as obs:
+            return self._complete(prompt, schema, trace_id, timeout_s, obs)
+
+    def _complete(self, prompt: str, schema: type[BaseModel], trace_id: str, timeout_s: float, obs) -> BaseModel:
         t0 = time.monotonic()
         reason = "ok"
         try:
@@ -120,13 +132,19 @@ class OpenRouterClient:
                     r = self.http.post(self.URL, json=body, timeout=timeout_s, headers=headers)
                     r.raise_for_status()
                     data = r.json()
-                    self.cap.add(float(data.get("usage", {}).get("cost", 0) or 0))
-                    return schema.model_validate_json(data["choices"][0]["message"]["content"])
+                    use = data.get("usage", {}) or {}
+                    self.cap.add(float(use.get("cost", 0) or 0))
+                    obs.usage(input=use.get("prompt_tokens"), output=use.get("completion_tokens"), cost=use.get("cost"))
+                    out = schema.model_validate_json(data["choices"][0]["message"]["content"])
+                    obs.set(outcome="ok", fallback=False)
+                    return out
                 except (httpx.HTTPError, ValidationError, KeyError, IndexError, ValueError) as e:
                     last = e
             raise LLMError(type(last).__name__)
         except Exception as e:  # noqa: BLE001 - fallback: a model failure must never break the graph
             reason = type(e).__name__
+        obs.set(outcome=reason, fallback=True)
+        obs.fail(reason)
         # log the reason and ids only; the prompt may hold identified text
         log.warning("llm fallback trace=%s schema=%s reason=%s ms=%d", trace_id, schema.__name__, reason,
                     (time.monotonic() - t0) * 1000)

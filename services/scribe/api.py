@@ -13,6 +13,7 @@ from fastapi import APIRouter, Depends, Header, Request
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from services.agent import tracing
 from services.agent.db import conn
 
 from . import service
@@ -250,7 +251,13 @@ def build_doctor_router(get_doctor: Callable[..., Any]) -> APIRouter:
                 413, "too_large", "That recording is too long. Send shorter pieces."
             )
         try:
-            text = await run_in_threadpool(get_transcriber().transcribe, audio)
+            with tracing.observation("stt.transcribe", audio_bytes=len(audio)) as obs:
+                try:
+                    text = await run_in_threadpool(get_transcriber().transcribe, audio)
+                except Exception as e:
+                    obs.set(outcome=type(e).__name__)
+                    raise
+                obs.set(outcome="ok", text_chars=len(text))
         except Exception:  # noqa: BLE001 - provider detail stays out of the response and the log
             log.error("speech to text failed trace=%s", _trace(request))
             raise ApiError(
