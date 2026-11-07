@@ -42,7 +42,7 @@ The first job of a forward-deployed engineer is to translate **what they want** 
 ### How the work was run
 - **Spec and evals first.** Every workflow had a golden evaluation set written *before* the code (30 cases for find-a-doctor, 16 for records, 46 for the scribe), and each guardrail has a red-team case that must fail when the guardrail is removed. A guardrail without a failing test is a sentence, not a control.
 - **Deterministic first.** Where the rule is known (is this chest pain a red flag? does this patient own this document? is this slot still free?) it is plain code or SQL. The model is used only for the fuzzy step (symptoms to specialty, dictation to a structured draft).
-- **Decisions on paper.** Twenty architecture decision records (ADRs), with a twenty-first for observability in progress so a reviewer can pick any decision and ask "why, and what would change your mind?"
+- **Decisions on paper.** Twenty-one architecture decision records (ADRs) so a reviewer can pick any decision and ask "why, and what would change your mind?"
 - **Built with an AI pair, and logged honestly.** The whole build was done with AI coding agents. [`AI-COLLABORATION.md`](AI-COLLABORATION.md) records, per change, what the agent proposed, what was rejected and why, and one concrete thing the agent got wrong. That log is a pass/fail gate for the engagement, so it is specific: wrong answer keys, a brand-name lookup that never matched, a signing gate test that expected the wrong status.
 - **Scope grew at the owner's request, and each growth came with its own ADR and tests**: patient appointments, the doctor scribe, pharmacy confirmation before signing, speech-to-text, and observability.
 
@@ -178,7 +178,7 @@ flowchart LR
 | Class | Examples | Crosses the boundary today? |
 |---|---|---|
 | Identified | Names, phone, report text, transcripts | The demo data is synthetic, so it does; **real data would need a scrubber and in-region hosting first** (S8 is not satisfied for real data) |
-| Metadata | Trace ids, model names, token counts, rule ids | Yes, to Langfuse, by design (ADR-21, in progress: no prompts, no transcripts, no names) |
+| Metadata | Trace ids, model names, token counts, rule ids | Yes, to Langfuse, by design ([ADR-21](docs/adr/ADR-21-observability-langfuse.md): no prompts, no transcripts, no names) |
 | Audio | Dictation chunks | Sent to Cloudflare for transcription, **never stored by us** |
 
 ---
@@ -200,7 +200,7 @@ flowchart LR
 | Front end | Static HTML, vanilla JS, Tailwind v4 with shadcn design tokens, no React | Tiny and fast, accessible by default, no build step to run the pages ([ADR-18](docs/adr/ADR-18-tailwind-shadcn-tokens.md)) |
 | Evaluation | Golden sets in JSONL, a runner with hard gates, `ragas` for judged faithfulness | Zero tolerance gates: one scope leak, one invented medicine, or a missed red flag fails the release |
 | Tests | `pytest`, Playwright real-browser tests, `ruff` | 480+ tests including browser flows for every role |
-| Observability | Langfuse on OpenTelemetry, metadata only | Per-request traces keyed by the same id users see; **wiring lands in a follow-up change** (ADR-21, in progress) |
+| Observability | Langfuse on OpenTelemetry, metadata only | Per-request traces keyed by the same id users see; built and tested; off until `LANGFUSE_*` keys are set ([ADR-21](docs/adr/ADR-21-observability-langfuse.md)) |
 | Medicine reference | India's National List of Essential Medicines 2022 (CSV + transform + tests) | A public formulary for stock flags and brand-to-molecule mapping; source and licence recorded in [`data/inventory.md`](data/inventory.md) |
 
 ---
@@ -228,7 +228,7 @@ These are never relaxed or "temporarily bypassed". Changing one needs an ADR and
 
 | Layer | What exists | Result |
 |---|---|---|
-| Unit and API tests | `pytest` over services, API, data transforms and the database schema | 484 passing locally at the last full run |
+| Unit and API tests | `pytest` over services, API, data transforms and the database schema | 498 passing locally at the last full run |
 | Real-browser tests | Playwright flows for patient, front desk, doctor and pharmacy, each in its own browser context | Passing |
 | Find-my-doctor and records golden sets | 30 and 16 cases, including 3 hostile PDFs that try to hijack the assistant | With the offline stand-in model: 30/30 and 16/16, red-flag recall 100%, scope leaks 0 (recorded in [`infra/DEPLOY.md`](infra/DEPLOY.md)) |
 | Scribe golden set | 46 cases: placement, grounded medicines, class-named-without-molecule, nothing dictated, prompt injection, stock flags, mixed Hindi-English, sign/reject/park/amend, and the pharmacy-review gates | 46/46 with the **offline rule-based drafter**. That proves the guards and the flow hold; it does **not** measure how well a real model structures a note |
@@ -371,6 +371,7 @@ Backends are chosen by environment variables, so the same code runs offline and 
 | `LLM_BACKEND` | `fake` (default) / `openrouter` | Chat model; `openrouter` needs `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` |
 | `EMBED_BACKEND` | `fake` (default) / `cloudflare` | Embeddings |
 | `STT_BACKEND` | `fake` (default) / `cloudflare` | Speech to text (the fake returns a fixed sentence and does not listen) |
+| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `LANGFUSE_HOST` | unset (default) / set | Traces to Langfuse, metadata only; `TRACING=off` forces it off; `uv run --env-file .env python -m services.agent.tracing` sends a test trace |
 | `AUTH_MODE` | `stub` / `supabase` | The staff pages (front desk, doctor, pharmacy) need real Supabase accounts |
 
 Deploying to Vercel and Supabase, creating staff accounts and every environment variable are in [`infra/DEPLOY.md`](infra/DEPLOY.md). Never put keys in the repo or in chat; secrets live only in the git-ignored `.env` and the hosts' secret stores.
@@ -382,7 +383,7 @@ Deploying to Vercel and Supabase, creating staff accounts and every environment 
 ```
 api/            FastAPI app, auth and roles, idempotency, error shapes, appointments, profile
 services/
-  agent/        shared: LLM adapter, embeddings, speech-to-text, checkpointer, database
+  agent/        shared: LLM adapter, embeddings, speech-to-text, tracing, checkpointer, database
   scheduling/   W1: red-flag rules, specialty match, graph, booking, front desk
   records/      W2: ingest, chunk, embed, retrieve, answer, safety, audit, consent
   scribe/       W3: drafter, grounding, stock flags, review/sign service, pharmacy and patient views
@@ -409,7 +410,7 @@ Start with [`docs/MEMORY.md`](docs/MEMORY.md) (state and decisions), then [`docs
 - Hosting is not India-resident; stock is a synthetic table with no real feed; SMS is a mock; the NLEM source and licence still need verification.
 - Free-tier behaviour: backends sleep when idle and the database pauses after a week of inactivity, so the first request can be slow.
 
-**Next:** connect Langfuse and read real traces; run a real model on the scribe set; measure Whisper on synthetic dictation; in-region hosting and the scrubber before any real data; clinician and pharmacist review.
+**Next:** read real Langfuse traces (the keys are the owner's to add); run a real model on the scribe set; measure Whisper on synthetic dictation; in-region hosting and the scrubber before any real data; clinician and pharmacist review.
 
 ---
 
