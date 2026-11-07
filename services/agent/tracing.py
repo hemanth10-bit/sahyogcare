@@ -16,6 +16,8 @@ from typing import Any
 log = logging.getLogger("sahyog.tracing")
 
 _TOKEN = re.compile(r"^[A-Za-z0-9_.:/\-]{1,40}$")
+# model names such as "@cf/baai/bge-m3" or "vendor/model:free" carry an "@" or run longer; still no spaces
+_MODEL = re.compile(r"^[@A-Za-z0-9_.:/\-]{1,80}$")
 WITHHELD = "[withheld]"
 SKIP_PATHS = {"/health", "/config"}
 
@@ -157,7 +159,7 @@ def observation(
                 "metadata": clean(meta),
             }
             if model:
-                kw["model"] = model if _TOKEN.match(model) else WITHHELD
+                kw["model"] = model if _MODEL.match(model) else WITHHELD
             parent = None if root else _current.get()
             if parent:
                 kw["trace_context"] = {

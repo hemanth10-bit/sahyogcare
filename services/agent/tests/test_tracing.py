@@ -267,3 +267,16 @@ def test_children_and_events_nest_under_the_open_span_across_a_thread_and_a_fore
     root = ss["root"].context.span_id
     assert ss["ev"].parent.span_id == root and ss["llm.Triage"].parent.span_id == root
     assert "foreign" not in ss  # not exported, and nothing points at it
+
+
+def test_model_names_with_an_at_sign_or_a_long_slug_are_kept_but_a_sentence_is_not(
+    spans,
+):
+    with tracing.observation("embed", as_type="embedding", model="@cf/baai/bge-m3"):
+        pass
+    with tracing.observation(
+        "llm.X", as_type="generation", model="Meera Iyer has chest pain"
+    ):
+        pass
+    got = {x.name: attrs(x)["langfuse.observation.model.name"] for x in spans()}
+    assert got["embed"] == "@cf/baai/bge-m3" and got["llm.X"] == tracing.WITHHELD
