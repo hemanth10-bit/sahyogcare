@@ -1,6 +1,6 @@
 # Sahyog Care Companion
 
-**An agentic patient-and-clinic platform for a (fictional) two-city hospital network: find the right doctor and book without a phone call, ask questions of your own medical reports with a source on every answer, and let doctors dictate a consultation that becomes a signed note, a pharmacy-checked prescription and a patient-readable record.**
+**An agentic patient-and-clinic platform for a two-city hospital network: find the right doctor and book without a phone call, ask questions of your own medical reports with a source on every answer, and let doctors dictate a consultation that becomes a signed note, a pharmacy-checked prescription and a patient-readable record.**
 
 Built as a forward-deployed-engineer (FDE) engagement: a messy client brief, hard safety constraints, two weeks of runway, and a requirement to leave behind something a steering committee can interrogate rather than just admire.
 
